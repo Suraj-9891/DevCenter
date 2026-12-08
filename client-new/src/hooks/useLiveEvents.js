@@ -10,7 +10,8 @@ export function useLiveEvents(onEvent, enabled = true) {
   useEffect(() => {
     if (!enabled || typeof EventSource === "undefined") return;
 
-    const es = new EventSource("/api/events/stream");
+    const apiBase = (import.meta.env.VITE_API_URL || "/api").replace(/\/+$/, "");
+    const es = new EventSource(`${apiBase}/events/stream`);
     const handler = (ev) => {
       try {
         const parsed = JSON.parse(ev.data);

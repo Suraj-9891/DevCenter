@@ -249,3 +249,45 @@ Verify API + MongoDB connectivity at runtime:
 GET /api/health
 ```
 Returns HTTP `200` when MongoDB is connected (`"dbState": "connected"`) or HTTP `503` if the database connection is degraded.
+
+---
+
+## Deploying to Render
+
+This repository includes a [`render.yaml`](render.yaml) blueprint and supports **two** Render hosting options:
+
+### Option A — Unified Full-Stack Web Service (Recommended)
+Host both backend API and React PWA frontend on one Render URL:
+1. Go to [Render Dashboard](https://dashboard.render.com) → **New +** → **Web Service** → connect `Suraj-9891/DevCenter` (`main` branch) — or choose **New +** → **Blueprint** to auto-import `render.yaml`.
+2. Verify settings:
+   - **Root Directory**: `.` (leave blank)
+   - **Build Command**: `npm run install:all && npm run build`
+   - **Start Command**: `npm start`
+   - **Health Check Path**: `/api/health`
+3. Under **Environment**, add variables from [`server/.env.render.example`](server/.env.render.example):
+   - `NODE_ENV` = `production`
+   - `MONGO_URI` = your MongoDB Atlas URI
+   - `JWT_SECRET` = strong random secret
+   - `RAZORPAY_KEY_ID` & `RAZORPAY_SECRET` = your Razorpay credentials
+   - `SERVE_CLIENT` = `true`
+
+### Option B — Backend-Only on Render (Separate Vercel / Netlify Frontend)
+If hosting **only `server/`** on Render:
+1. Create a Web Service connected to `Suraj-9891/DevCenter` (`main` branch).
+2. Set:
+   - **Root Directory**: `server`
+   - **Build Command**: `npm install`
+   - **Start Command**: `npm start`
+   - **Health Check Path**: `/api/health`
+3. Add **Environment** variables in Render:
+   - `NODE_ENV` = `production`
+   - `MONGO_URI` = your MongoDB Atlas URI
+   - `JWT_SECRET` = strong random secret
+   - `RAZORPAY_KEY_ID` & `RAZORPAY_SECRET` = your Razorpay keys
+   - `SERVE_CLIENT` = `false`
+   - `CORS_ORIGIN` = `https://your-frontend-domain.vercel.app` (your exact frontend origin)
+4. On your separate frontend host (`client-new`), set `VITE_API_URL=https://your-render-backend.onrender.com/api` and rebuild.
+
+### Important MongoDB Atlas & Initial Seed Checklist
+- In **MongoDB Atlas → Network Access**, add IP `0.0.0.0/0` so Render's dynamic outbound servers can connect to MongoDB.
+- After the first live deploy, open **Render → Shell** (or run locally pointing to your Atlas `MONGO_URI`) and run `npm run seed` to create initial Admin, Rider, and catalog data if needed.

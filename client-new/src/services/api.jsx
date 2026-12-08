@@ -25,8 +25,8 @@ API.interceptors.response.use(
     const isLoginRequest = error.config?.url?.includes("/auth/login");
     if (error.response?.status === 401 && !isLoginRequest) {
       localStorage.removeItem("userInfo");
-      if (window.location.pathname !== "/") {
-        window.location.href = "/";
+      if (window.location.pathname !== "/login" && window.location.pathname !== "/") {
+        window.location.href = "/login";
       }
     }
     return Promise.reject(error);
