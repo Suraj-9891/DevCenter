@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#020617" />
+    <title>Offline — HubCenter</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        min-height: 100dvh;
+        background: radial-gradient(circle at top left, rgba(139, 92, 246, 0.18), transparent 45%),
+          radial-gradient(circle at bottom right, rgba(59, 130, 246, 0.14), transparent 45%),
+          #020617;
+        color: #e2e8f0;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+      }
+      .card {
+        width: 100%;
+        max-width: 440px;
+        background: rgba(15, 23, 42, 0.78);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 28px;
+        padding: 36px 28px;
+        text-align: center;
+        box-shadow: 0 25px 60px rgba(0, 0, 0, 0.55);
+        backdrop-filter: blur(20px);
+      }
+      .logo-wrap {
+        width: 84px;
+        height: 84px;
+        margin: 0 auto 20px;
+        border-radius: 22px;
+        padding: 3px;
+        background: linear-gradient(135deg, #8b5cf6, #d946ef, #3b82f6);
+        box-shadow: 0 12px 30px rgba(139, 92, 246, 0.35);
+      }
+      .logo-inner {
+        width: 100%;
+        height: 100%;
+        background: #070b18;
+        border-radius: 19px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 8px;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 14px;
+        border-radius: 999px;
+        background: rgba(245, 158, 11, 0.12);
+        border: 1px solid rgba(245, 158, 11, 0.3);
+        color: #fbbf24;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        margin-bottom: 16px;
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #f59e0b;
+      }
+      h1 {
+        margin: 0 0 10px;
+        font-size: 26px;
+        font-weight: 900;
+        letter-spacing: -0.02em;
+        color: #ffffff;
+      }
+      p {
+        margin: 0 0 24px;
+        font-size: 14px;
+        line-height: 1.6;
+        color: #94a3b8;
+      }
+      .btn {
+        width: 100%;
+        border: none;
+        border-radius: 16px;
+        padding: 14px 20px;
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: #ffffff;
+        background: linear-gradient(90deg, #8b5cf6, #6366f1);
+        cursor: pointer;
+        box-shadow: 0 10px 25px rgba(99, 102, 241, 0.35);
+        transition: transform 0.15s ease, opacity 0.15s ease;
+      }
+      .btn:active {
+        transform: scale(0.98);
+      }
+      .footer {
+        margin-top: 22px;
+        padding-top: 16px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        font-size: 11px;
+        color: #64748b;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="logo-wrap">
+        <div class="logo-inner">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="60" height="60" fill="none">
+            <rect x="10" y="10" width="180" height="180" rx="44" fill="#090d1f" stroke="#8b5cf6" stroke-width="5" />
+            <path d="M100 34L154 65V127L100 158L46 127V65L100 34Z" fill="#8b5cf6" fill-opacity="0.14" stroke="#a78bfa" stroke-width="4.5" stroke-linejoin="round" />
+            <path d="M72 68V130M128 68V130M72 99H128" stroke="#ffffff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M100 54L114 68H105V86H95V68H86L100 54Z" fill="#60a5fa" />
+            <circle cx="72" cy="68" r="7.5" fill="#8b5cf6" stroke="#ffffff" stroke-width="2.5" />
+            <circle cx="128" cy="68" r="7.5" fill="#d946ef" stroke="#ffffff" stroke-width="2.5" />
+            <circle cx="72" cy="130" r="7.5" fill="#3b82f6" stroke="#ffffff" stroke-width="2.5" />
+            <circle cx="128" cy="130" r="7.5" fill="#60a5fa" stroke="#ffffff" stroke-width="2.5" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="badge"><span class="dot"></span> Connection Lost</div>
+      <h1>You&apos;re Offline</h1>
+      <p>
+        HubCenter cannot reach live order and delivery servers right now. To protect your data accuracy, live API data is paused until your internet connection returns.
+      </p>
+
+      <button class="btn" type="button" onclick="window.location.reload()">
+        Retry Connection
+      </button>
+
+      <div class="footer">HubCenter &bull; Auto-reconnect enabled</div>
+    </main>
+
+    <script>
+      window.addEventListener("online", function () {
+        window.location.reload();
+      });
+    </script>
+  </body>
+</html>

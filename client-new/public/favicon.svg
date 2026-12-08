@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="hcFavGrad" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8b5cf6" />
+      <stop offset="50%" stop-color="#d946ef" />
+      <stop offset="100%" stop-color="#3b82f6" />
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="16" fill="#090d1f" stroke="url(#hcFavGrad)" stroke-width="3" />
+  <path
+    d="M32 12L49 22V42L32 52L15 42V22L32 12Z"
+    fill="url(#hcFavGrad)"
+    fill-opacity="0.18"
+    stroke="url(#hcFavGrad)"
+    stroke-width="2.5"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M23 22V42M41 22V42M23 32H41"
+    stroke="#ffffff"
+    stroke-width="4.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <circle cx="23" cy="22" r="2.6" fill="#8b5cf6" />
+  <circle cx="41" cy="22" r="2.6" fill="#d946ef" />
+  <circle cx="23" cy="42" r="2.6" fill="#3b82f6" />
+  <circle cx="41" cy="42" r="2.6" fill="#60a5fa" />
+</svg>

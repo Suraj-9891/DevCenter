@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="HubCenter — Smart Medical Logistics, Dispatch, Cold-Chain Compliance & Delivery Management Portal" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="HubCenter — Cold-Chain Medical Logistics & Delivery Hub" />
+    <meta property="og:description" content="Real-time Dispatch, 2–8°C Cold-Chain Tracking, COD Settlement & Fleet Operations PWA" />
+    <meta name="theme-color" content="#020617" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="HubCenter" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <title>HubCenter — Cold-Chain Medical Logistics &amp; Delivery Hub</title>
+    <script>
+      window.__deferredPwaPrompt = null;
+      window.__pwaInstalled = false;
+      window.addEventListener("beforeinstallprompt", function (e) {
+        e.preventDefault();
+        window.__deferredPwaPrompt = e;
+      });
+      window.addEventListener("appinstalled", function () {
+        window.__deferredPwaPrompt = null;
+        window.__pwaInstalled = true;
+      });
+    </script>
+  </head>
+  <body class="bg-[#020617] text-slate-200 antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

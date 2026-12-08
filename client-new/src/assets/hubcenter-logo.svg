@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
+  <defs>
+    <linearGradient id="hcBg" x1="18" y1="14" x2="184" y2="186" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#050816" />
+    </linearGradient>
+    <linearGradient id="hcPrimary" x1="30" y1="24" x2="174" y2="176" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8b5cf6" />
+      <stop offset="50%" stop-color="#d946ef" />
+      <stop offset="100%" stop-color="#3b82f6" />
+    </linearGradient>
+    <linearGradient id="hcAccent" x1="65" y1="50" x2="145" y2="150" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#a78bfa" />
+      <stop offset="100%" stop-color="#60a5fa" />
+    </linearGradient>
+  </defs>
+
+  <!-- Outer Rounded Shield / Hub Base -->
+  <rect x="10" y="10" width="180" height="180" rx="44" fill="url(#hcBg)" stroke="url(#hcPrimary)" stroke-width="5" />
+
+  <!-- Subtle Inner Glow Ring -->
+  <circle cx="100" cy="100" r="68" stroke="url(#hcPrimary)" stroke-opacity="0.18" stroke-width="2" />
+
+  <!-- Geometric Hub Hexagon -->
+  <path
+    d="M100 34L154 65V127L100 158L46 127V65L100 34Z"
+    fill="url(#hcPrimary)"
+    fill-opacity="0.12"
+    stroke="url(#hcPrimary)"
+    stroke-width="4.5"
+    stroke-linejoin="round"
+  />
+
+  <!-- Stylized 'H' + Hub Nodes + Dispatch Arrow -->
+  <path
+    d="M72 68V130M128 68V130M72 99H128"
+    stroke="#ffffff"
+    stroke-width="11"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M100 54L114 68H105V86H95V68H86L100 54Z"
+    fill="url(#hcAccent)"
+  />
+
+  <!-- Hub Connection Nodes -->
+  <circle cx="72" cy="68" r="7.5" fill="#8b5cf6" stroke="#ffffff" stroke-width="2.5" />
+  <circle cx="128" cy="68" r="7.5" fill="#d946ef" stroke="#ffffff" stroke-width="2.5" />
+  <circle cx="72" cy="130" r="7.5" fill="#3b82f6" stroke="#ffffff" stroke-width="2.5" />
+  <circle cx="128" cy="130" r="7.5" fill="#60a5fa" stroke="#ffffff" stroke-width="2.5" />
+</svg>

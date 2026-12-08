@@ -1,0 +1,17 @@
+# dependencies
+node_modules/
+
+# environment variables
+.env
+
+# optional (good practice)
+.env.local
+.env.development
+.env.production
+
+# logs
+logs
+*.log
+
+# OS files
+.DS_Store
