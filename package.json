@@ -4,16 +4,16 @@
   "private": true,
   "description": "HubCenter (DevCenter) — Cold-Chain Medical Logistics, Pharmacy Compliance & Fleet Operations PWA",
   "scripts": {
-    "install:all": "npm --prefix server install && npm --prefix client-new install",
+    "install:all": "npm --prefix server install --no-audit --no-fund && npm --prefix client-new install --include=dev --no-audit --no-fund",
     "dev:server": "npm --prefix server run dev",
     "dev:client": "npm --prefix client-new run dev",
     "lint": "npm --prefix client-new run lint",
-    "build": "npm --prefix client-new run build",
+    "build": "npm run install:all && npm --prefix client-new run build",
     "start": "npm --prefix server start",
     "seed": "npm --prefix server run seed",
     "seed:orders": "npm --prefix server run seed:orders"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.0.0 <23.0.0"
   }
 }

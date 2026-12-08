@@ -261,7 +261,7 @@ Host both backend API and React PWA frontend on one Render URL:
 1. Go to [Render Dashboard](https://dashboard.render.com) → **New +** → **Web Service** → connect `Suraj-9891/DevCenter` (`main` branch) — or choose **New +** → **Blueprint** to auto-import `render.yaml`.
 2. Verify settings:
    - **Root Directory**: `.` (leave blank)
-   - **Build Command**: `npm run install:all && npm run build`
+   - **Build Command**: `npm run build` *(automatically installs `server` + `client-new` including `--include=dev` for `vite`, even when `NODE_ENV=production`, then builds the PWA bundle)*
    - **Start Command**: `npm start`
    - **Health Check Path**: `/api/health`
 3. Under **Environment**, add variables from [`server/.env.render.example`](server/.env.render.example):
