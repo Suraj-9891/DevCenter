@@ -465,6 +465,15 @@ exports.updateOrder = async (req, res) => {
       order.priority = req.body.priority;
     }
 
+    const validUrgencies = ["Routine", "Post-Surgery", "ICU / Emergency", "Maternity / Pediatric"];
+    if (validUrgencies.includes(req.body.clinicalUrgency)) {
+      order.clinicalUrgency = req.body.clinicalUrgency;
+    }
+
+    if (req.body.urgencyNotes !== undefined) {
+      order.urgencyNotes = req.body.urgencyNotes.toString().trim();
+    }
+
     if (typeof req.body.requiresColdChain === "boolean") {
       order.requiresColdChain = req.body.requiresColdChain;
     }

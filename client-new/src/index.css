@@ -41,6 +41,22 @@
   animation: fadeSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+@keyframes hubScanLine {
+  0%,
+  100% {
+    top: 12%;
+    opacity: 0.45;
+  }
+  50% {
+    top: 84%;
+    opacity: 1;
+  }
+}
+
+.animate-scan-line {
+  animation: hubScanLine 2.1s ease-in-out infinite;
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

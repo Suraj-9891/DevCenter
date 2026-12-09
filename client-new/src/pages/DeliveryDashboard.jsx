@@ -413,6 +413,12 @@ function DeliveryDashboard() {
             >
               My Insights
             </Link>
+            <Link
+              to="/delivery/scanner"
+              className="min-h-[42px] px-3.5 py-2 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-200 text-xs font-bold flex items-center justify-center text-center transition"
+            >
+              Product Scanner
+            </Link>
             {/* 3-State Duty / Break Toggle */}
             <div className="col-span-2 sm:col-span-3 inline-flex rounded-2xl bg-slate-900/90 border border-white/10 p-1 gap-1">
               {["On Duty", "On Break", "Off Duty"].map((st) => (

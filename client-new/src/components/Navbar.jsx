@@ -46,6 +46,7 @@ import {
   FiSun,
   FiMoon,
   FiZap,
+  FiCamera,
 } from "react-icons/fi";
 import { FaShieldAlt } from "react-icons/fa";
 import InstallAppButton from "./InstallAppButton";
@@ -103,6 +104,13 @@ const ADMIN_LINKS = [
   { to: "/admin/statements", label: "Tax Statements", icon: FiFileText },
   { to: "/admin/power-log", label: "Power & DG Log", icon: FiZap },
   { to: "/admin/capa", label: "Quality CAPA", icon: FiCheckSquare },
+  { to: "/admin/backorders", label: "Backorders", icon: FiArchive },
+  { to: "/admin/vendor-bills", label: "Vendor Bills", icon: FiFileText },
+  { to: "/admin/zone-sla", label: "Zone SLA", icon: FiMapPin },
+  { to: "/admin/shift-audit", label: "Shift Audit", icon: FiCheckSquare },
+  { to: "/admin/memberships", label: "Memberships", icon: FiStar },
+  { to: "/admin/vault-audits", label: "Vault Audits", icon: FiLock },
+  { to: "/admin/rider-adjustments", label: "Rider Adjustments", icon: FiDollarSign },
   { to: "/admin/settings", label: "Settings", icon: FiSettings },
 ];
 
@@ -110,6 +118,7 @@ const DELIVERY_LINKS = [
   { to: "/delivery", label: "Dashboard", icon: FiGrid },
   { to: "/delivery/route", label: "Route Runsheet", icon: FiMapPin },
   { to: "/delivery/orders", label: "My Orders", icon: FiTruck },
+  { to: "/delivery/scanner", label: "Product Scanner", icon: FiCamera },
   { to: "/delivery/gear", label: "My Gear & Lab", icon: FiArchive },
   { to: "/delivery/earnings", label: "Earnings", icon: FiDollarSign },
   { to: "/delivery/performance", label: "Performance", icon: FiBarChart2 },

@@ -51,6 +51,11 @@ const credentialRoutes = require("./routes/credentialRoutes");
 const coolingPrepRoutes = require("./routes/coolingPrepRoutes");
 const powerRoutes = require("./routes/powerRoutes");
 const capaRoutes = require("./routes/capaRoutes");
+const backorderRoutes = require("./routes/backorderRoutes");
+const vendorBillRoutes = require("./routes/vendorBillRoutes");
+const membershipRoutes = require("./routes/membershipRoutes");
+const vaultAuditRoutes = require("./routes/vaultAuditRoutes");
+const riderAdjustmentRoutes = require("./routes/riderAdjustmentRoutes");
 const { subscribeEvents } = require("./utils/eventBus");
 const { createRateLimiter, securityHeaders } = require("./middlewares/rateLimiter");
 
@@ -158,6 +163,11 @@ app.use("/api/credentials", credentialRoutes);
 app.use("/api/cooling-prep", coolingPrepRoutes);
 app.use("/api/power-log", powerRoutes);
 app.use("/api/capa", capaRoutes);
+app.use("/api/backorders", backorderRoutes);
+app.use("/api/vendor-bills", vendorBillRoutes);
+app.use("/api/memberships", membershipRoutes);
+app.use("/api/vault-audits", vaultAuditRoutes);
+app.use("/api/rider-adjustments", riderAdjustmentRoutes);
 
 // Production static client serving (when built dist exists)
 const clientDistPath = path.resolve(__dirname, "../client-new/dist");

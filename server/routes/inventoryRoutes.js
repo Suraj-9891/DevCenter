@@ -9,12 +9,14 @@ const {
   getRestockHistory,
   getExpiringInventory,
   toggleQuarantineItem,
+  scanLookupItem,
 } = require("../controllers/inventoryController");
 const { protect, admin } = require("../middlewares/authMiddleware");
 
 const router = express.Router();
 
 router.get("/public", getPublicInventory);
+router.get("/scan-lookup", protect, scanLookupItem);
 router.get("/expiring", protect, admin, getExpiringInventory);
 router.get("/restock-history", protect, admin, getRestockHistory);
 router.put("/:id/quarantine", protect, admin, toggleQuarantineItem);

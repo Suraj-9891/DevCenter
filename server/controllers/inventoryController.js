@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const MedicineItem = require("../models/MedicineItem");
 const RestockLog = require("../models/RestockLog");
+const Order = require("../models/Order");
 const { recordAudit } = require("../middlewares/rateLimiter");
 
 exports.getInventory = async (req, res) => {
@@ -210,6 +211,64 @@ exports.toggleQuarantineItem = async (req, res) => {
       details: item.name,
     });
     res.json(item);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+exports.scanLookupItem = async (req, res) => {
+  try {
+    const rawCode = (req.query?.code || "").toString().trim();
+    if (!rawCode) {
+      return res.status(400).json({ message: "Barcode, SKU, or Order code is required" });
+    }
+
+    const upperCode = rawCode.toUpperCase();
+    const escaped = rawCode.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const safeRegex = new RegExp(escaped, "i");
+
+    const products = await MedicineItem.find({
+      $or: [
+        { sku: upperCode },
+        { batchNumber: upperCode },
+        { sku: safeRegex },
+        { batchNumber: safeRegex },
+        { name: safeRegex },
+      ],
+    })
+      .sort({ isQuarantined: 1, stockQty: -1, name: 1 })
+      .limit(10)
+      .lean();
+
+    const exactProduct =
+      products.find(
+        (p) => p.sku === upperCode || (p.batchNumber && p.batchNumber === upperCode)
+      ) ||
+      products[0] ||
+      null;
+
+    const orderFilter = {
+      $or: [{ orderId: safeRegex }, { sealNumber: upperCode }],
+    };
+    if (req.user?.role === "delivery") {
+      orderFilter.assignedDeliveryBoy = req.user._id;
+    }
+
+    const matchedOrders = await Order.find(orderFilter)
+      .select(
+        "orderId customerName contact address city zipCode totalAmount paymentMethod paymentStatus orderStatus deliverySlot clinicalUrgency requiresColdChain requiresPrescription sealNumber deliveryTemperatureC items"
+      )
+      .sort({ createdAt: -1 })
+      .limit(5)
+      .lean();
+
+    res.json({
+      code: rawCode,
+      matched: Boolean(exactProduct || matchedOrders.length > 0),
+      product: exactProduct,
+      products,
+      matchedOrders,
+    });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

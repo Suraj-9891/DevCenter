@@ -12,6 +12,13 @@ const FieldIncident = require("../models/FieldIncident");
 const VaultEntry = require("../models/VaultEntry");
 const EodReport = require("../models/EodReport");
 const User = require("../models/User");
+const ShiftLog = require("../models/ShiftLog");
+const BackorderItem = require("../models/BackorderItem");
+const VendorInvoice = require("../models/VendorInvoice");
+const PowerBackupLog = require("../models/PowerBackupLog");
+const MedicalRental = require("../models/MedicalRental");
+const CapaTicket = require("../models/CapaTicket");
+const AdrReport = require("../models/AdrReport");
 const { recordAudit } = require("../middlewares/rateLimiter");
 const { adjustWalletInternal } = require("./walletController");
 
@@ -697,5 +704,145 @@ exports.compensateSlaBreach = async (req, res) => {
     res.json({ orderId: order.orderId, amount: amt, walletBalance: wallet.balance });
   } catch (err) {
     res.status(400).json({ message: err.message });
+  }
+};
+
+// Batch 15 Analytics 1: Zone Service SLA Breach & Excursion Matrix
+exports.getZoneSlaMatrix = async (req, res) => {
+  try {
+    const orders = await Order.find({
+      orderStatus: { $in: ["Delivered", "Failed Attempt", "Assigned", "Out for Delivery"] },
+    })
+      .select("zipCode city orderStatus promisedBy deliveredAt createdAt tempExcursion totalAmount")
+      .lean();
+
+    const zoneMap = new Map();
+    for (const o of orders) {
+      const zip = (o.zipCode || "UNKNOWN").toString().trim().toUpperCase();
+      if (!zoneMap.has(zip)) {
+        zoneMap.set(zip, {
+          zipCode: zip,
+          city: o.city || "Local",
+          totalOrders: 0,
+          deliveredCount: 0,
+          failedCount: 0,
+          onTimeCount: 0,
+          slaEvaluated: 0,
+          excursionCount: 0,
+          totalMinutes: 0,
+          timeSamples: 0,
+        });
+      }
+      const entry = zoneMap.get(zip);
+      entry.totalOrders += 1;
+      if (o.tempExcursion) entry.excursionCount += 1;
+      if (o.orderStatus === "Failed Attempt") entry.failedCount += 1;
+      if (o.orderStatus === "Delivered") {
+        entry.deliveredCount += 1;
+        if (o.promisedBy && o.deliveredAt) {
+          entry.slaEvaluated += 1;
+          if (new Date(o.deliveredAt) <= new Date(o.promisedBy)) {
+            entry.onTimeCount += 1;
+          }
+        }
+        if (o.createdAt && o.deliveredAt) {
+          const mins = Math.max(
+            1,
+            Math.round((new Date(o.deliveredAt).getTime() - new Date(o.createdAt).getTime()) / 60000)
+          );
+          entry.totalMinutes += mins;
+          entry.timeSamples += 1;
+        }
+      }
+    }
+
+    const matrix = Array.from(zoneMap.values())
+      .map((z) => ({
+        zipCode: z.zipCode,
+        city: z.city,
+        totalOrders: z.totalOrders,
+        deliveredCount: z.deliveredCount,
+        failedCount: z.failedCount,
+        excursionCount: z.excursionCount,
+        onTimePct: z.slaEvaluated > 0 ? Math.round((z.onTimeCount / z.slaEvaluated) * 100) : 100,
+        avgDeliveryMins: z.timeSamples > 0 ? Math.round(z.totalMinutes / z.timeSamples) : 0,
+      }))
+      .sort((a, b) => a.onTimePct - b.onTimePct || b.totalOrders - a.totalOrders);
+
+    res.json(matrix);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+// Batch 15 Analytics 2: Staff Handover & Live Shift Audit Board
+exports.getShiftAudit = async (req, res) => {
+  try {
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+
+    const [riders, recentShifts, todayEod] = await Promise.all([
+      User.find({ role: "delivery" })
+        .select("name email phone dutyStatus isAvailable vehicleNumber serviceZone lastActiveAt")
+        .sort({ name: 1 })
+        .lean(),
+      ShiftLog.find({ startedAt: { $gte: startOfDay } }).sort({ startedAt: -1 }).lean(),
+      EodReport.find({ createdAt: { $gte: startOfDay } }).sort({ createdAt: -1 }).limit(5).lean(),
+    ]);
+
+    const openShiftIds = new Set(recentShifts.filter((s) => !s.endedAt).map((s) => s.rider?.toString()));
+    const summary = {
+      totalRiders: riders.length,
+      onDuty: riders.filter((r) => (r.dutyStatus || (r.isAvailable ? "On Duty" : "Off Duty")) === "On Duty").length,
+      onBreak: riders.filter((r) => r.dutyStatus === "On Break").length,
+      offDuty: riders.filter((r) => (r.dutyStatus || (!r.isAvailable ? "Off Duty" : "On Duty")) === "Off Duty").length,
+      activeClockedIn: openShiftIds.size,
+      todayEodCount: todayEod.length,
+    };
+
+    const roster = riders.map((r) => ({
+      ...r,
+      dutyStatus: r.dutyStatus || (r.isAvailable ? "On Duty" : "Off Duty"),
+      clockedIn: openShiftIds.has(r._id.toString()),
+    }));
+
+    res.json({ summary, roster, recentShifts, todayEod });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+// Batch 15 Analytics 3: Executive Hub Pulse Risk & Module Counters
+exports.getAdminInsights = async (req, res) => {
+  try {
+    const [
+      backorderOpenCount,
+      unpaidBills,
+      openOutagesCount,
+      activeRentalsCount,
+      openCapaCount,
+      openAdrCount,
+    ] = await Promise.all([
+      BackorderItem.countDocuments({ status: { $ne: "Fulfilled" } }),
+      VendorInvoice.find({ paymentStatus: { $ne: "Paid" } }).select("totalAmount").lean(),
+      PowerBackupLog.countDocuments({ isResolved: false }),
+      MedicalRental.countDocuments({ status: { $in: ["Active", "Overdue"] } }),
+      CapaTicket.countDocuments({ status: { $ne: "Verified Closed" } }),
+      AdrReport.countDocuments({ status: { $ne: "Closed" } }),
+    ]);
+
+    const unpaidVendorBillsTotal = unpaidBills.reduce((s, b) => s + (Number(b.totalAmount) || 0), 0);
+
+    res.json({
+      backorderOpenCount,
+      unpaidVendorBillsCount: unpaidBills.length,
+      unpaidVendorBillsTotal,
+      openOutagesCount,
+      activeRentalsCount,
+      openCapaCount,
+      openAdrCount,
+    });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
   }
 };

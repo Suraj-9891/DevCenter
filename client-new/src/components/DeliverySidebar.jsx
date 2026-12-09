@@ -9,6 +9,7 @@ import ProfileModal from "./ProfileModal";
 import {
   FiArchive,
   FiBookOpen,
+  FiCamera,
   FiChevronLeft,
   FiChevronRight,
   FiDollarSign,
@@ -29,6 +30,7 @@ const DELIVERY_GROUPS = [
       { to: "/delivery", label: "Hub Dashboard", icon: FiGrid },
       { to: "/delivery/route", label: "Route Runsheet", icon: FiMapPin },
       { to: "/delivery/orders", label: "My Tasks", icon: FiTruck },
+      { to: "/delivery/scanner", label: "Product Scanner", icon: FiCamera },
     ],
   },
   {

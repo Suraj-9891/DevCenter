@@ -15,6 +15,9 @@ const {
   createEodSignoff,
   getSlaBreaches,
   compensateSlaBreach,
+  getZoneSlaMatrix,
+  getShiftAudit,
+  getAdminInsights,
 } = require("../controllers/dashboardController");
 const { protect, admin } = require("../middlewares/authMiddleware");
 
@@ -35,5 +38,8 @@ router.get("/eod", protect, admin, getEodSnapshot);
 router.post("/eod", protect, admin, createEodSignoff);
 router.get("/sla-breaches", protect, admin, getSlaBreaches);
 router.post("/sla-breaches/:orderId/compensate", protect, admin, compensateSlaBreach);
+router.get("/zone-sla", protect, admin, getZoneSlaMatrix);
+router.get("/shift-audit", protect, admin, getShiftAudit);
+router.get("/admin-insights", protect, admin, getAdminInsights);
 
 module.exports = router;

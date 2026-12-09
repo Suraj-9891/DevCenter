@@ -399,6 +399,8 @@ function Orders() {
         totalAmount: Number(editOrder.totalAmount) || 0,
         paymentMethod: editOrder.paymentMethod,
         priority: editOrder.priority || "Normal",
+        clinicalUrgency: editOrder.clinicalUrgency || "Normal",
+        urgencyNotes: editOrder.urgencyNotes || "",
         requiresColdChain: Boolean(editOrder.requiresColdChain),
         requiresPrescription: Boolean(editOrder.requiresPrescription),
       });
@@ -1567,6 +1569,28 @@ function Orders() {
                   <option value="Normal">Normal</option>
                   <option value="Urgent">Urgent</option>
                 </select>
+              </div>
+              <div>
+                <label className="text-[10px] font-bold uppercase text-slate-400">Clinical Urgency</label>
+                <select
+                  value={editOrder.clinicalUrgency || "Normal"}
+                  onChange={(e) => setEditOrder({ ...editOrder, clinicalUrgency: e.target.value })}
+                  className="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-900 border border-white/10 text-white"
+                >
+                  <option value="Normal">Normal</option>
+                  <option value="STAT">STAT</option>
+                  <option value="Emergency">Emergency</option>
+                  <option value="ICU-Critical">ICU-Critical</option>
+                </select>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="text-[10px] font-bold uppercase text-slate-400">Urgency / Clinical Dispatch Notes</label>
+                <input
+                  value={editOrder.urgencyNotes || ""}
+                  onChange={(e) => setEditOrder({ ...editOrder, urgencyNotes: e.target.value })}
+                  placeholder="Optional doctor/ICU escalation note"
+                  className="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-900 border border-white/10 text-white"
+                />
               </div>
             </div>
 

@@ -62,9 +62,17 @@ const CoolingPrepPage = lazy(() => import("./pages/CoolingPrepPage"));
 const StatementsPage = lazy(() => import("./pages/StatementsPage"));
 const PowerBackupPage = lazy(() => import("./pages/PowerBackupPage"));
 const CapaPage = lazy(() => import("./pages/CapaPage"));
+const BackordersPage = lazy(() => import("./pages/BackordersPage"));
+const VendorBillsPage = lazy(() => import("./pages/VendorBillsPage"));
+const ZoneSlaPage = lazy(() => import("./pages/ZoneSlaPage"));
+const ShiftAuditPage = lazy(() => import("./pages/ShiftAuditPage"));
+const MembershipsPage = lazy(() => import("./pages/MembershipsPage"));
+const VaultAuditsPage = lazy(() => import("./pages/VaultAuditsPage"));
+const RiderAdjustmentsPage = lazy(() => import("./pages/RiderAdjustmentsPage"));
 const DeliveryRoutePage = lazy(() => import("./pages/DeliveryRoutePage"));
 const DeliveryGearPage = lazy(() => import("./pages/DeliveryGearPage"));
 const DeliveryPerformancePage = lazy(() => import("./pages/DeliveryPerformancePage"));
+const DeliveryScannerPage = lazy(() => import("./pages/DeliveryScannerPage"));
 
 function PageLoader() {
   return (
@@ -602,6 +610,83 @@ function App() {
               }
             />
 
+            <Route
+              path="/admin/backorders"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminShell>
+                    <BackordersPage />
+                  </AdminShell>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/admin/vendor-bills"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminShell>
+                    <VendorBillsPage />
+                  </AdminShell>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/admin/zone-sla"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminShell>
+                    <ZoneSlaPage />
+                  </AdminShell>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/admin/shift-audit"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminShell>
+                    <ShiftAuditPage />
+                  </AdminShell>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/admin/memberships"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminShell>
+                    <MembershipsPage />
+                  </AdminShell>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/admin/vault-audits"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminShell>
+                    <VaultAuditsPage />
+                  </AdminShell>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/admin/rider-adjustments"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminShell>
+                    <RiderAdjustmentsPage />
+                  </AdminShell>
+                </ProtectedRoute>
+              }
+            />
+
             {/* Delivery Routes */}
             <Route
               path="/delivery"
@@ -675,6 +760,17 @@ function App() {
                 <ProtectedRoute role="delivery">
                   <DeliveryShell>
                     <DeliveryPerformancePage />
+                  </DeliveryShell>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/delivery/scanner"
+              element={
+                <ProtectedRoute role="delivery">
+                  <DeliveryShell>
+                    <DeliveryScannerPage />
                   </DeliveryShell>
                 </ProtectedRoute>
               }

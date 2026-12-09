@@ -6,6 +6,7 @@ import Navbar from "../components/Navbar";
 import InvoiceModal from "../components/InvoiceModal";
 import AuditLogsModal from "../components/AuditLogsModal";
 import EmptyState from "../components/ui/EmptyState";
+import PageSkeleton from "../components/ui/PageSkeleton";
 import { exportOrdersToCsv } from "../utils/csv";
 import { getSlaStatus } from "../utils/sla";
 import { useLiveEvents } from "../hooks/useLiveEvents";
@@ -55,6 +56,8 @@ function AdminDashboard() {
   const [adminNote, setAdminNote] = useState("");
   const [briefing, setBriefing] = useState(null);
   const [escalations, setEscalations] = useState(null);
+  const [adminInsights, setAdminInsights] = useState(null);
+  const [loadingDashboard, setLoadingDashboard] = useState(true);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [startDate, setStartDate] = useState("");
@@ -72,15 +75,20 @@ function AdminDashboard() {
       API.get("/users/delivery-boys"),
       API.get("/dashboard/briefing"),
       API.get("/dashboard/escalations").catch(() => ({ data: null })),
+      API.get("/dashboard/admin-insights").catch(() => ({ data: null })),
     ])
-      .then(([ordersRes, boysRes, briefRes, escRes]) => {
+      .then(([ordersRes, boysRes, briefRes, escRes, insightsRes]) => {
         setOrders(Array.isArray(ordersRes.data) ? ordersRes.data : []);
         setDeliveryBoys(Array.isArray(boysRes.data) ? boysRes.data : []);
         setBriefing(briefRes.data || null);
         if (escRes?.data) setEscalations(escRes.data);
+        if (insightsRes?.data) setAdminInsights(insightsRes.data);
       })
       .catch((error) => {
         console.error("Error loading admin dashboard:", error);
+      })
+      .finally(() => {
+        setLoadingDashboard(false);
       });
   }, []);
 
@@ -243,6 +251,10 @@ function AdminDashboard() {
       <Navbar rightSlot={systemStatusButton} />
 
       <div className="max-w-[1600px] mx-auto p-4 sm:p-6 md:p-10 space-y-8 md:space-y-12">
+        {loadingDashboard && orders.length === 0 && (
+          <PageSkeleton cards={4} rows={4} />
+        )}
+
         {briefing && (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             <Link to="/admin/orders" className="p-3.5 rounded-2xl bg-slate-900/70 border border-white/10 hover:border-violet-500/40 transition-colors">
@@ -269,6 +281,83 @@ function AdminDashboard() {
               <p className="text-[10px] font-bold uppercase text-slate-400">KYC / License Alerts</p>
               <p className="text-xl font-black text-indigo-300 mt-0.5">{briefing.expiringLicenses}</p>
             </Link>
+          </div>
+        )}
+
+        {adminInsights && (
+          <div className="p-4 sm:p-5 rounded-3xl bg-slate-900/60 border border-white/10 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-violet-400">
+                  Executive Hub Risk & Operations Pulse
+                </p>
+                <p className="text-xs text-slate-400">
+                  Cross-module SLA, treasury payables, controlled vault & shift readiness signals
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  to="/admin/zone-sla"
+                  className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-bold text-slate-200"
+                >
+                  Zone SLA Matrix
+                </Link>
+                <Link
+                  to="/admin/shift-audit"
+                  className="px-3 py-1.5 rounded-xl bg-violet-600/20 hover:bg-violet-600/30 border border-violet-500/30 text-[11px] font-bold text-violet-200"
+                >
+                  Shift Audit
+                </Link>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              <Link
+                to="/admin/backorders"
+                className="p-3.5 rounded-2xl bg-slate-950/70 border border-white/10 hover:border-amber-500/40 transition-colors"
+              >
+                <p className="text-[10px] font-bold uppercase text-slate-400">Open Backorders</p>
+                <p className="text-lg font-black text-amber-300 mt-0.5">{adminInsights.backorderOpenCount ?? 0}</p>
+              </Link>
+              <Link
+                to="/admin/vendor-bills"
+                className="p-3.5 rounded-2xl bg-slate-950/70 border border-white/10 hover:border-rose-500/40 transition-colors"
+              >
+                <p className="text-[10px] font-bold uppercase text-slate-400">Vendor Bills Due</p>
+                <p className="text-lg font-black text-rose-300 mt-0.5">
+                  ₹{Number(adminInsights.unpaidVendorBillsTotal || 0).toLocaleString()}
+                </p>
+                <p className="text-[10px] text-slate-500">{adminInsights.unpaidVendorBillsCount ?? 0} unpaid</p>
+              </Link>
+              <Link
+                to="/admin/power-log"
+                className="p-3.5 rounded-2xl bg-slate-950/70 border border-white/10 hover:border-emerald-500/40 transition-colors"
+              >
+                <p className="text-[10px] font-bold uppercase text-slate-400">Power Outages</p>
+                <p className="text-lg font-black text-emerald-300 mt-0.5">{adminInsights.openOutagesCount ?? 0}</p>
+              </Link>
+              <Link
+                to="/admin/rentals"
+                className="p-3.5 rounded-2xl bg-slate-950/70 border border-white/10 hover:border-cyan-500/40 transition-colors"
+              >
+                <p className="text-[10px] font-bold uppercase text-slate-400">Active Rentals</p>
+                <p className="text-lg font-black text-cyan-300 mt-0.5">{adminInsights.activeRentalsCount ?? 0}</p>
+              </Link>
+              <Link
+                to="/admin/capa"
+                className="p-3.5 rounded-2xl bg-slate-950/70 border border-white/10 hover:border-indigo-500/40 transition-colors"
+              >
+                <p className="text-[10px] font-bold uppercase text-slate-400">Open CAPA</p>
+                <p className="text-lg font-black text-indigo-300 mt-0.5">{adminInsights.openCapaCount ?? 0}</p>
+              </Link>
+              <Link
+                to="/admin/adr"
+                className="p-3.5 rounded-2xl bg-slate-950/70 border border-white/10 hover:border-rose-500/40 transition-colors"
+              >
+                <p className="text-[10px] font-bold uppercase text-slate-400">Open ADR Desk</p>
+                <p className="text-lg font-black text-rose-400 mt-0.5">{adminInsights.openAdrCount ?? 0}</p>
+              </Link>
+            </div>
           </div>
         )}
 

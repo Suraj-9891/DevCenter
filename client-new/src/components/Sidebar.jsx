@@ -18,9 +18,11 @@ import {
   FiBriefcase,
   FiCalendar,
   FiCheckSquare,
+  FiChevronDown,
   FiChevronLeft,
   FiChevronRight,
   FiClipboard,
+  FiClock,
   FiCpu,
   FiDollarSign,
   FiFileText,
@@ -37,6 +39,7 @@ import {
   FiRefreshCw,
   FiRepeat,
   FiRotateCcw,
+  FiSearch,
   FiSettings,
   FiSliders,
   FiStar,
@@ -71,12 +74,15 @@ const ADMIN_GROUPS = [
       { to: "/admin/tickets", label: "Support Desk", icon: FiLifeBuoy },
       { to: "/admin/consults", label: "Tele-Consults", icon: FiPhoneCall },
       { to: "/admin/adr", label: "ADR Desk", icon: FiAlertOctagon },
+      { to: "/admin/shift-audit", label: "Shift Audit", icon: FiCheckSquare },
+      { to: "/admin/zone-sla", label: "Zone SLA", icon: FiMapPin },
     ],
   },
   {
     title: "Catalog & CRM",
     items: [
       { to: "/admin/inventory", label: "Inventory", icon: FiBox },
+      { to: "/admin/backorders", label: "Backorders", icon: FiClock },
       { to: "/admin/rentals", label: "Medical Rentals", icon: FiActivity },
       { to: "/admin/assets", label: "Thermal Assets", icon: FiArchive },
       { to: "/admin/cooling-prep", label: "Cooling Prep", icon: FiThermometer },
@@ -91,14 +97,17 @@ const ADMIN_GROUPS = [
       { to: "/admin/zones", label: "Zones & Fees", icon: FiMapPin },
       { to: "/admin/coupons", label: "Coupons", icon: FiTag },
       { to: "/admin/subscriptions", label: "Subscriptions", icon: FiRefreshCw },
+      { to: "/admin/memberships", label: "Care Memberships", icon: FiStar },
     ],
   },
   {
     title: "Finance & Fleet",
     items: [
       { to: "/admin/b2b", label: "B2B Credit", icon: FiBriefcase },
+      { to: "/admin/vendor-bills", label: "Vendor Bills", icon: FiFileText },
       { to: "/admin/statements", label: "Tax Statements", icon: FiFileText },
       { to: "/admin/settlements", label: "Settlements", icon: FiDollarSign },
+      { to: "/admin/rider-adjustments", label: "Rider Adjustments", icon: FiDollarSign },
       { to: "/admin/reports", label: "Reports", icon: FiBarChart2 },
       { to: "/admin/users", label: "Fleet & Users", icon: FiTruck },
       { to: "/admin/credentials", label: "Staff Licenses", icon: FiAward },
@@ -108,6 +117,7 @@ const ADMIN_GROUPS = [
       { to: "/admin/doctors", label: "Doctor Directory", icon: FiUserCheck },
       { to: "/admin/controlled-log", label: "Controlled Drugs", icon: FiLock },
       { to: "/admin/key-custody", label: "Key Custody", icon: FiKey },
+      { to: "/admin/vault-audits", label: "Vault Audits", icon: FiLock },
       { to: "/admin/calibrations", label: "Calibrations", icon: FiSliders },
       { to: "/admin/capa", label: "Quality CAPA", icon: FiCheckSquare },
       { to: "/admin/sop", label: "SOP Library", icon: FiBookOpen },
@@ -121,6 +131,20 @@ function SidebarContent({ isCollapsed, isMobile, onCloseMobile, onToggleCollapse
   const location = useLocation();
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const [navQuery, setNavQuery] = useState("");
+  const [collapsedGroups, setCollapsedGroups] = useState({});
+
+  const normalizedQuery = navQuery.trim().toLowerCase();
+  const filteredGroups = ADMIN_GROUPS.map((group) => ({
+    ...group,
+    items: normalizedQuery
+      ? group.items.filter((item) => item.label.toLowerCase().includes(normalizedQuery))
+      : group.items,
+  })).filter((group) => group.items.length > 0);
+
+  const toggleGroup = (title) => {
+    setCollapsedGroups((prev) => ({ ...prev, [title]: !prev[title] }));
+  };
 
   const handleLogout = () => {
     if (onCloseMobile) onCloseMobile();
@@ -202,41 +226,87 @@ function SidebarContent({ isCollapsed, isMobile, onCloseMobile, onToggleCollapse
         </div>
       )}
 
-      {/* Navigation Links */}
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5 custom-scrollbar">
-        {ADMIN_GROUPS.map((group) => (
-          <div key={group.title} className="space-y-1.5">
-            {!isCollapsed && (
-              <p className="px-3 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
-                {group.title}
-              </p>
+      {/* Quick Search Filter */}
+      {!isCollapsed && (
+        <div className="px-3 pt-3 pb-1">
+          <div className="relative">
+            <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={13} />
+            <input
+              type="text"
+              value={navQuery}
+              onChange={(e) => setNavQuery(e.target.value)}
+              placeholder="Filter modules..."
+              aria-label="Filter admin modules"
+              className="w-full pl-8 pr-7 py-2 rounded-xl bg-slate-900/90 border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-violet-500/60"
+            />
+            {navQuery && (
+              <button
+                type="button"
+                aria-label="Clear module filter"
+                onClick={() => setNavQuery("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+              >
+                <FiX size={13} />
+              </button>
             )}
-            <div className="space-y-1">
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                const active = location.pathname === item.to;
-                return (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    title={isCollapsed ? item.label : undefined}
-                    onClick={onCloseMobile}
-                    className={`flex items-center ${
-                      isCollapsed ? "justify-center px-2 py-3" : "gap-3 px-3.5 py-2.5"
-                    } rounded-2xl text-xs font-bold tracking-wide transition-all ${
-                      active
-                        ? "bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-lg shadow-violet-600/25"
-                        : "text-slate-400 hover:text-white hover:bg-white/[0.05]"
-                    }`}
-                  >
-                    <Icon size={17} className="shrink-0" />
-                    {!isCollapsed && <span className="truncate">{item.label}</span>}
-                  </Link>
-                );
-              })}
-            </div>
           </div>
-        ))}
+        </div>
+      )}
+
+      {/* Navigation Links */}
+      <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-4 custom-scrollbar">
+        {filteredGroups.length === 0 ? (
+          <p className="px-3 py-4 text-xs text-slate-500 text-center">No matching modules</p>
+        ) : (
+          filteredGroups.map((group) => {
+            const groupClosed = !isCollapsed && !normalizedQuery && Boolean(collapsedGroups[group.title]);
+            return (
+              <div key={group.title} className="space-y-1.5">
+                {!isCollapsed && (
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group.title)}
+                    className="w-full flex items-center justify-between px-3 py-1 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500 hover:text-slate-300 transition-colors cursor-pointer"
+                  >
+                    <span>
+                      {group.title} ({group.items.length})
+                    </span>
+                    <FiChevronDown
+                      size={12}
+                      className={`transition-transform duration-200 ${groupClosed ? "-rotate-90" : "rotate-0"}`}
+                    />
+                  </button>
+                )}
+                {!groupClosed && (
+                  <div className="space-y-1">
+                    {group.items.map((item) => {
+                      const Icon = item.icon;
+                      const active = location.pathname === item.to;
+                      return (
+                        <Link
+                          key={item.to}
+                          to={item.to}
+                          title={isCollapsed ? item.label : undefined}
+                          onClick={onCloseMobile}
+                          className={`flex items-center ${
+                            isCollapsed ? "justify-center px-2 py-3" : "gap-3 px-3.5 py-2.5"
+                          } rounded-2xl text-xs font-bold tracking-wide transition-all ${
+                            active
+                              ? "bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-lg shadow-violet-600/25"
+                              : "text-slate-400 hover:text-white hover:bg-white/[0.05]"
+                          }`}
+                        >
+                          <Icon size={17} className="shrink-0" />
+                          {!isCollapsed && <span className="truncate">{item.label}</span>}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
       </nav>
 
       {/* Sidebar Footer */}

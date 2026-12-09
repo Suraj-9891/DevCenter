@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import API from "../services/api";
 import Navbar from "../components/Navbar";
 import PageSkeleton from "../components/ui/PageSkeleton";
@@ -549,6 +550,13 @@ function MyOrders() {
                 <FaQrcode size={16} />
                 Scan Parcel QR
               </button>
+
+              <Link
+                to="/delivery/scanner"
+                className="flex items-center gap-2 px-4 py-3.5 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 font-bold text-xs uppercase tracking-wider transition-all shadow-lg"
+              >
+                Product Scanner
+              </Link>
 
               <div className="relative group overflow-hidden">
                 <div className="absolute -inset-1 bg-gradient-to-r from-amber-600/20 to-yellow-500/10 rounded-3xl blur-xl opacity-50 group-hover:opacity-100 transition duration-1000"></div>

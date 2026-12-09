@@ -124,43 +124,78 @@ function StatementsPage() {
                 description="No non-cancelled orders matched that phone number in the selected month."
               />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-white/10 text-slate-400 uppercase">
-                      <th className="py-2.5 pr-4">Order ID</th>
-                      <th className="py-2.5 pr-4">Date</th>
-                      <th className="py-2.5 pr-4">Payment</th>
-                      <th className="py-2.5 pr-4">Cold-Chain / Seal</th>
-                      <th className="py-2.5 text-right">GST</th>
-                      <th className="py-2.5 text-right">Total</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/5">
-                    {statement.orders.map((o) => (
-                      <tr key={o.orderId}>
-                        <td className="py-3 pr-4 font-mono font-bold text-white">{o.orderId}</td>
-                        <td className="py-3 pr-4 text-slate-300">
-                          {new Date(o.createdAt).toLocaleDateString()}
-                        </td>
-                        <td className="py-3 pr-4 text-slate-300">
+              <>
+                {/* Mobile Cards */}
+                <div className="md:hidden space-y-3">
+                  {statement.orders.map((o) => (
+                    <div
+                      key={o.orderId}
+                      className="p-4 rounded-2xl bg-slate-950/70 border border-white/10 space-y-2 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono font-black text-white">{o.orderId}</span>
+                        <span className="font-bold text-emerald-300">
+                          ₹{Number(o.totalAmount || 0).toFixed(2)}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-slate-400">
+                        <span>{new Date(o.createdAt).toLocaleDateString()}</span>
+                        <span>
                           {o.paymentMethod} ({o.paymentStatus})
-                        </td>
-                        <td className="py-3 pr-4 text-cyan-300">
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/5">
+                        <span className="text-cyan-300">
                           {o.requiresColdChain ? "2–8°C" : "Ambient"}{" "}
                           {o.sealNumber ? `• Seal ${o.sealNumber}` : ""}
-                        </td>
-                        <td className="py-3 text-right text-slate-300">
-                          ₹{Number(o.gstAmount || 0).toFixed(2)}
-                        </td>
-                        <td className="py-3 text-right font-bold text-white">
-                          ₹{Number(o.totalAmount || 0).toFixed(2)}
-                        </td>
+                        </span>
+                        <span className="text-slate-300">
+                          GST: ₹{Number(o.gstAmount || 0).toFixed(2)}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-white/10 text-slate-400 uppercase">
+                        <th className="py-2.5 pr-4">Order ID</th>
+                        <th className="py-2.5 pr-4">Date</th>
+                        <th className="py-2.5 pr-4">Payment</th>
+                        <th className="py-2.5 pr-4">Cold-Chain / Seal</th>
+                        <th className="py-2.5 text-right">GST</th>
+                        <th className="py-2.5 text-right">Total</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-white/5">
+                      {statement.orders.map((o) => (
+                        <tr key={o.orderId}>
+                          <td className="py-3 pr-4 font-mono font-bold text-white">{o.orderId}</td>
+                          <td className="py-3 pr-4 text-slate-300">
+                            {new Date(o.createdAt).toLocaleDateString()}
+                          </td>
+                          <td className="py-3 pr-4 text-slate-300">
+                            {o.paymentMethod} ({o.paymentStatus})
+                          </td>
+                          <td className="py-3 pr-4 text-cyan-300">
+                            {o.requiresColdChain ? "2–8°C" : "Ambient"}{" "}
+                            {o.sealNumber ? `• Seal ${o.sealNumber}` : ""}
+                          </td>
+                          <td className="py-3 text-right text-slate-300">
+                            ₹{Number(o.gstAmount || 0).toFixed(2)}
+                          </td>
+                          <td className="py-3 text-right font-bold text-white">
+                            ₹{Number(o.totalAmount || 0).toFixed(2)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
         )}
