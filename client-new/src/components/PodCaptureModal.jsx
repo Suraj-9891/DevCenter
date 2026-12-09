@@ -2,9 +2,10 @@ import React, { useRef, useState } from "react";
 import { FiCamera, FiCheckCircle, FiTrash2, FiX } from "react-icons/fi";
 import { compressImageFile } from "../utils/imageCompress";
 
-function PodCaptureModal({
-  isOpen,
+function PodCaptureForm({
   orderId,
+  mode = "COD",
+  totalAmount = 0,
   requiresPrescription = false,
   requiresColdChain = false,
   prescriptionRef = "",
@@ -19,11 +20,13 @@ function PodCaptureModal({
   const [sealVerified, setSealVerified] = useState(false);
   const [deliveryTempC, setDeliveryTempC] = useState("");
   const [dropMode, setDropMode] = useState("Hand-to-Recipient");
+  const [enableSplit, setEnableSplit] = useState(false);
+  const [cashAmount, setCashAmount] = useState("");
+  const [upiAmount, setUpiAmount] = useState("");
+  const [upiRef, setUpiRef] = useState("");
   const [complianceError, setComplianceError] = useState("");
   const [drawing, setDrawing] = useState(false);
   const canvasRef = useRef(null);
-
-  if (!isOpen) return null;
 
   const getPoint = (e) => {
     const canvas = canvasRef.current;
@@ -82,6 +85,10 @@ function PodCaptureModal({
   };
 
   const handleSubmit = (skipProof = false) => {
+    if (sealNumber && !sealVerified) {
+      setComplianceError(`Please verify Tamper-Evident Security Seal (${sealNumber}) first.`);
+      return;
+    }
     if (requiresPrescription && !rxVerified) {
       setComplianceError("Please confirm Prescription (Rx) check before completing delivery.");
       return;
@@ -90,6 +97,22 @@ function PodCaptureModal({
       setComplianceError("Please confirm Cold-Chain gel pack temperature integrity.");
       return;
     }
+
+    let splitPayment = null;
+    if (mode === "COD" && enableSplit) {
+      const cashNum = Math.max(0, Number(cashAmount) || 0);
+      const upiNum = Math.max(0, Number(upiAmount) || 0);
+      if (cashNum + upiNum <= 0) {
+        setComplianceError("Enter valid Cash and UPI split amounts.");
+        return;
+      }
+      splitPayment = {
+        cashAmount: cashNum,
+        upiAmount: upiNum,
+        upiRef: upiRef.trim(),
+      };
+    }
+
     setComplianceError("");
     const complianceChecks = {
       rxVerified,
@@ -101,30 +124,19 @@ function PodCaptureModal({
         : Number(deliveryTempC);
 
     const finalize = (deliveryGeo = null) => {
-      if (skipProof) {
-        onConfirm({
-          proofImageUrl: "",
-          signatureData: "",
-          complianceChecks,
-          deliveryTempC: parsedTemp,
-          dropMode,
-          deliveryGeo,
-          ...(sealNumber ? { sealVerifiedAtDelivery: Boolean(sealVerified) } : {}),
-        });
-        return;
-      }
       const sig =
-        hasSignature && canvasRef.current
+        !skipProof && hasSignature && canvasRef.current
           ? canvasRef.current.toDataURL("image/png")
           : "";
       onConfirm({
-        proofImageUrl,
+        proofImageUrl: skipProof ? "" : proofImageUrl,
         signatureData: sig,
         complianceChecks,
         deliveryTempC: parsedTemp,
         dropMode,
         deliveryGeo,
         ...(sealNumber ? { sealVerifiedAtDelivery: Boolean(sealVerified) } : {}),
+        ...(splitPayment ? { splitPayment } : {}),
       });
     };
 
@@ -150,7 +162,7 @@ function PodCaptureModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md bg-[#0b1120] border border-white/15 rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl space-y-5 max-h-[92dvh] overflow-y-auto"
+        className="w-full max-w-md bg-[#0b1120] border border-white/15 rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 max-h-[92dvh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-white/10 pb-3">
@@ -163,6 +175,7 @@ function PodCaptureModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close POD modal"
             className="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white cursor-pointer"
           >
             <FiX size={16} />
@@ -232,7 +245,7 @@ function PodCaptureModal({
           />
         </div>
 
-        {/* Contactless / Handover Drop Mode */}
+        {/* Drop Mode */}
         <div className="space-y-1.5">
           <label className="text-xs font-bold text-slate-300 block">
             Drop Mode &amp; Geo-Stamp Verification
@@ -249,12 +262,57 @@ function PodCaptureModal({
           </select>
         </div>
 
+        {/* Optional Split Cash + UPI Collection (for COD) */}
+        {mode === "COD" && (
+          <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/25 space-y-2.5">
+            <label className="flex items-center justify-between text-xs font-bold text-amber-200 cursor-pointer">
+              <span>Split Cash + UPI Collection (Order: ₹{totalAmount})</span>
+              <input
+                type="checkbox"
+                checked={enableSplit}
+                onChange={(e) => setEnableSplit(e.target.checked)}
+                className="accent-amber-400"
+              />
+            </label>
+            {enableSplit && (
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="Cash ₹"
+                  value={cashAmount}
+                  onChange={(e) => setCashAmount(e.target.value)}
+                  className="px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-xs text-white"
+                />
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="UPI ₹"
+                  value={upiAmount}
+                  onChange={(e) => setUpiAmount(e.target.value)}
+                  className="px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-xs text-white"
+                />
+                <input
+                  type="text"
+                  placeholder="UPI Ref / UTR (Optional)"
+                  value={upiRef}
+                  onChange={(e) => setUpiRef(e.target.value)}
+                  className="col-span-2 px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-xs text-white"
+                />
+              </div>
+            )}
+          </div>
+        )}
+
         {sealNumber && (
           <label className="flex items-center gap-2.5 p-3 rounded-2xl bg-violet-500/10 border border-violet-500/30 text-xs text-violet-200 cursor-pointer">
             <input
               type="checkbox"
               checked={sealVerified}
-              onChange={(e) => setSealVerified(e.target.checked)}
+              onChange={(e) => {
+                setSealVerified(e.target.checked);
+                setComplianceError("");
+              }}
             />
             <span>
               Confirmed Tamper-Evident Security Seal (<strong className="font-mono">{sealNumber}</strong>) intact at handover
@@ -313,10 +371,11 @@ function PodCaptureModal({
                 </div>
               </div>
             )}
-            {complianceError && (
-              <p className="text-xs text-rose-400 font-semibold">{complianceError}</p>
-            )}
           </div>
+        )}
+
+        {complianceError && (
+          <p className="text-xs text-rose-400 font-semibold">{complianceError}</p>
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
@@ -338,6 +397,11 @@ function PodCaptureModal({
       </div>
     </div>
   );
+}
+
+function PodCaptureModal(props) {
+  if (!props.isOpen) return null;
+  return <PodCaptureForm key={props.orderId} {...props} />;
 }
 
 export default PodCaptureModal;

@@ -360,6 +360,18 @@ const orderSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+
+    splitPayment: {
+      cashAmount: { type: Number, default: 0, min: 0 },
+      upiAmount: { type: Number, default: 0, min: 0 },
+      upiRef: { type: String, trim: true, default: "" },
+    },
+
+    contactOutcome: {
+      status: { type: String, trim: true, default: "" },
+      note: { type: String, trim: true, default: "" },
+      timestamp: { type: Date, default: null },
+    },
   },
   { timestamps: true }
 );

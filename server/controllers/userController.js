@@ -509,3 +509,30 @@ exports.deleteUser = async (req, res) => {
     res.status(500).json({ message: error.message });
   }
 };
+
+// UPDATE RIDER DUTY / BREAK STATUS ("On Duty" | "On Break" | "Off Duty")
+exports.updateDutyStatus = async (req, res) => {
+  try {
+    const allowed = ["On Duty", "On Break", "Off Duty"];
+    const { dutyStatus, breakNote } = req.body || {};
+    if (!allowed.includes(dutyStatus)) {
+      return res.status(400).json({ message: "Invalid duty status" });
+    }
+    const isAvailable = dutyStatus === "On Duty";
+    const updated = await User.findByIdAndUpdate(
+      req.user._id,
+      {
+        dutyStatus,
+        isAvailable,
+        breakNote: dutyStatus === "On Break" ? (breakNote || "").toString().trim() : "",
+        lastActiveAt: new Date(),
+      },
+      { new: true }
+    ).select("-password");
+
+    if (!updated) return res.status(404).json({ message: "User not found" });
+    res.json(updated);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};

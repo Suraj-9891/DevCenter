@@ -76,6 +76,7 @@ function MyOrders() {
   const [routeOptimized, setRouteOptimized] = useState(false);
   const [noteInputs, setNoteInputs] = useState({});
   const [reversePickups, setReversePickups] = useState([]);
+  const [pickupCode, setPickupCode] = useState("");
 
   const handleNotifyArrival = async (orderId) => {
     try {
@@ -284,6 +285,7 @@ function MyOrders() {
       ...(typeof pod.sealVerifiedAtDelivery === "boolean"
         ? { sealVerifiedAtDelivery: pod.sealVerifiedAtDelivery }
         : {}),
+      ...(pod.splitPayment ? { splitPayment: pod.splitPayment } : {}),
     };
     try {
       await API.post("/delivery/complete", payload);
@@ -330,6 +332,7 @@ function MyOrders() {
       ...(typeof pod.sealVerifiedAtDelivery === "boolean"
         ? { sealVerifiedAtDelivery: pod.sealVerifiedAtDelivery }
         : {}),
+      ...(pod.splitPayment ? { splitPayment: pod.splitPayment } : {}),
     };
     try {
       await API.post("/delivery/complete", payload);
@@ -576,7 +579,43 @@ function MyOrders() {
 
         {/* Search & Filter Bar */}
         {!loading && orders.length > 0 && (
-          <div className="mb-8 md:mb-10 bg-slate-900/40 backdrop-blur-md p-4 sm:p-6 rounded-3xl border border-slate-700/50 shadow-2xl">
+          <div className="mb-8 md:mb-10 bg-slate-900/40 backdrop-blur-md p-4 sm:p-6 rounded-3xl border border-slate-700/50 shadow-2xl space-y-4">
+            {/* Hub Bag Scan Intake */}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!pickupCode.trim()) return;
+                try {
+                  const { data } = await API.post("/delivery/pickup-scan", {
+                    code: pickupCode.trim(),
+                  });
+                  setPickupCode("");
+                  Toast.fire({ icon: "success", title: data.message || "Out for Delivery" });
+                  loadOrders();
+                } catch (err) {
+                  Toast.fire({
+                    icon: "error",
+                    title: err.response?.data?.message || "Scan pickup failed",
+                  });
+                }
+              }}
+              className="flex flex-col sm:flex-row gap-2 pb-3 border-b border-white/10"
+            >
+              <input
+                type="text"
+                value={pickupCode}
+                onChange={(e) => setPickupCode(e.target.value)}
+                placeholder="Scan or enter Order ID / Seal No. to pick up at Hub (Assigned → Out for Delivery)..."
+                className="flex-1 bg-slate-950/60 border border-slate-700/80 rounded-2xl py-2.5 px-4 text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
+              />
+              <button
+                type="submit"
+                className="px-4 py-2.5 rounded-2xl bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-black text-xs uppercase tracking-wider cursor-pointer shrink-0"
+              >
+                Hub Bag Intake
+              </button>
+            </form>
+
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 sm:gap-5">
               <div className="relative lg:col-span-2 group">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
@@ -1157,6 +1196,42 @@ function MyOrders() {
                             Notify Arriving (~5m)
                           </button>
 
+                          {/* 1-Tap Customer Contact Outcome Log */}
+                          <div className="p-3 rounded-2xl bg-slate-950/40 border border-white/10 space-y-2">
+                            <div className="flex items-center justify-between text-[10px] font-bold uppercase text-slate-400">
+                              <span>Pre-Delivery Call Outcome</span>
+                              {o.contactOutcome?.status && (
+                                <span className="text-emerald-300">{o.contactOutcome.status}</span>
+                              )}
+                            </div>
+                            <div className="grid grid-cols-3 gap-1.5">
+                              {["Answered", "No Reply", "Gate Drop Requested"].map((outcome) => (
+                                <button
+                                  key={outcome}
+                                  type="button"
+                                  onClick={async () => {
+                                    try {
+                                      await API.post("/delivery/contact-attempt", {
+                                        orderId: o.orderId,
+                                        outcome,
+                                      });
+                                      Toast.fire({ icon: "success", title: `Logged: ${outcome}` });
+                                      loadOrders();
+                                    } catch (err) {
+                                      Toast.fire({
+                                        icon: "error",
+                                        title: err.response?.data?.message || "Failed",
+                                      });
+                                    }
+                                  }}
+                                  className="py-1.5 px-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] font-bold text-slate-200 cursor-pointer"
+                                >
+                                  {outcome === "Gate Drop Requested" ? "Gate Drop" : outcome}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
                           <button
                             type="button"
                             disabled={loadingAction === `fail-${o.orderId}`}
@@ -1201,6 +1276,8 @@ function MyOrders() {
       <PodCaptureModal
         isOpen={Boolean(podTarget)}
         orderId={podTarget?.orderId}
+        mode={podTarget?.mode || "COD"}
+        totalAmount={podTarget?.totalAmount || 0}
         requiresPrescription={Boolean(podTarget?.requiresPrescription)}
         requiresColdChain={Boolean(podTarget?.requiresColdChain)}
         prescriptionRef={podTarget?.prescriptionRef || ""}

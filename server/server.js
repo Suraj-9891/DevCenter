@@ -74,7 +74,9 @@ app.use(securityHeaders);
 app.use(express.json({ limit: "5mb" }));
 
 const allowedOrigins = process.env.CORS_ORIGIN
-  ? process.env.CORS_ORIGIN.split(",").map((origin) => origin.trim())
+  ? process.env.CORS_ORIGIN.split(",")
+      .map((origin) => origin.trim().replace(/\/+$/, ""))
+      .filter(Boolean)
   : null;
 
 app.use(

@@ -28,6 +28,16 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    dutyStatus: {
+      type: String,
+      enum: ["On Duty", "On Break", "Off Duty"],
+      default: "On Duty",
+    },
+    breakNote: {
+      type: String,
+      trim: true,
+      default: "",
+    },
     lastActiveAt: {
       type: Date,
       default: Date.now,

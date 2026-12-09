@@ -112,6 +112,7 @@ const DELIVERY_LINKS = [
   { to: "/delivery/orders", label: "My Orders", icon: FiTruck },
   { to: "/delivery/gear", label: "My Gear & Lab", icon: FiArchive },
   { to: "/delivery/earnings", label: "Earnings", icon: FiDollarSign },
+  { to: "/delivery/performance", label: "Performance", icon: FiBarChart2 },
   { to: "/delivery/sop", label: "SOP Handbook", icon: FiBookOpen },
 ];
 

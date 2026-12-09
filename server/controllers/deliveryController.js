@@ -8,6 +8,8 @@ const HubSettings = require("../models/HubSettings");
 const RiderBagTempLog = require("../models/RiderBagTempLog");
 const CodDepositRequest = require("../models/CodDepositRequest");
 const RiderFloatRequest = require("../models/RiderFloatRequest");
+const StaffCredential = require("../models/StaffCredential");
+const MedicalRental = require("../models/MedicalRental");
 const User = require("../models/User");
 const Notification = require("../models/Notification");
 const { broadcastEvent } = require("../utils/eventBus");
@@ -105,6 +107,7 @@ exports.completeDelivery = async (req, res) => {
       dropMode,
       deliveryGeo,
       sealVerifiedAtDelivery,
+      splitPayment,
     } = req.body;
 
     if (!orderId) {
@@ -190,9 +193,26 @@ exports.completeDelivery = async (req, res) => {
       order.sealVerifiedAtDelivery = sealVerifiedAtDelivery;
     }
 
+    let recordedCodAmount = order.totalAmount;
+    let splitNote = "";
+    if (
+      splitPayment &&
+      typeof splitPayment === "object" &&
+      (Number(splitPayment.cashAmount) > 0 || Number(splitPayment.upiAmount) > 0)
+    ) {
+      const cashAmt = Math.max(0, Number(splitPayment.cashAmount) || 0);
+      const upiAmt = Math.max(0, Number(splitPayment.upiAmount) || 0);
+      const upiRef = (splitPayment.upiRef || "").toString().trim();
+      order.splitPayment = { cashAmount: cashAmt, upiAmount: upiAmt, upiRef };
+      if (resolvedMethod === "COD" && cashAmt + upiAmt > 0) {
+        recordedCodAmount = cashAmt;
+        splitNote = ` [Split Cash ₹${cashAmt} + UPI ₹${upiAmt}${upiRef ? ` (${upiRef})` : ""}]`;
+      }
+    }
+
     pushTimeline(order, {
       status: "Delivered",
-      note: `Completed via ${resolvedMethod}`,
+      note: `Completed via ${resolvedMethod}${splitNote}`,
       user: req.user,
     });
 
@@ -201,11 +221,11 @@ exports.completeDelivery = async (req, res) => {
     await DeliveryRecord.create({
       deliveryBoy: req.user._id,
       order: order._id,
-      amount: order.totalAmount,
+      amount: recordedCodAmount,
       paymentMethod: resolvedMethod,
       date: now,
-      settled: resolvedMethod !== "COD",
-      ...(resolvedMethod !== "COD" ? { settledAt: now } : {}),
+      settled: resolvedMethod !== "COD" || recordedCodAmount === 0,
+      ...(resolvedMethod !== "COD" || recordedCodAmount === 0 ? { settledAt: now } : {}),
     });
 
     await Notification.create({
@@ -381,9 +401,20 @@ exports.getMyEarningsSummary = async (req, res) => {
       "order",
       "priority"
     );
-    const [expenses, settings] = await Promise.all([
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+
+    const [expenses, settings, todayDeposits, todayFloats] = await Promise.all([
       ExpenseClaim.find({ rider: req.user._id, status: "Approved" }).select("amount"),
       HubSettings.findOne({ key: "default" }).select("maxCodHoldLimit").lean(),
+      CodDepositRequest.find({
+        rider: req.user._id,
+        createdAt: { $gte: startOfDay },
+      }).lean(),
+      RiderFloatRequest.find({
+        rider: req.user._id,
+        status: "Approved",
+      }).lean(),
     ]);
     const maxCodHoldLimit = settings?.maxCodHoldLimit ?? 25000;
 
@@ -392,6 +423,8 @@ exports.getMyEarningsSummary = async (req, res) => {
     let commissionEarned = 0;
     let urgentBonuses = 0;
     let codPending = 0;
+    let todayDeliveredCount = 0;
+    let todayCodCollected = 0;
 
     for (const r of records) {
       commissionEarned += commRate;
@@ -399,7 +432,22 @@ exports.getMyEarningsSummary = async (req, res) => {
       if ((r.paymentMethod || "").toUpperCase() === "COD" && !r.settled) {
         codPending += Number(r.amount) || 0;
       }
+      if (r.date && new Date(r.date) >= startOfDay) {
+        todayDeliveredCount += 1;
+        if ((r.paymentMethod || "").toUpperCase() === "COD") {
+          todayCodCollected += Number(r.amount) || 0;
+        }
+      }
     }
+
+    const todayVerifiedDeposits = todayDeposits
+      .filter((d) => d.status === "Verified")
+      .reduce((s, d) => s + (Number(d.amount) || 0), 0);
+    const todayPendingDeposits = todayDeposits
+      .filter((d) => d.status === "Pending")
+      .reduce((s, d) => s + (Number(d.amount) || 0), 0);
+    const todayApprovedFloats = todayFloats.reduce((s, f) => s + (Number(f.amount) || 0), 0);
+    const netHandoverDue = Math.max(0, codPending - todayVerifiedDeposits + todayApprovedFloats);
 
     const approvedExpenses = expenses.reduce((s, e) => s + (e.amount || 0), 0);
     res.json({
@@ -413,6 +461,14 @@ exports.getMyEarningsSummary = async (req, res) => {
       maxCodHoldLimit,
       overCodLimit: codPending > maxCodHoldLimit,
       netPayable: commissionEarned + urgentBonuses + approvedExpenses - codPending,
+      shiftHandover: {
+        todayDeliveredCount,
+        todayCodCollected,
+        todayVerifiedDeposits,
+        todayPendingDeposits,
+        todayApprovedFloats,
+        netHandoverDue,
+      },
     });
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -794,6 +850,200 @@ exports.resolveFloatRequest = async (req, res) => {
   }
 };
 
+// Batch 14 Feature 1: Rider Pre-Delivery Customer Contact Outcome Logger
+exports.logContactAttempt = async (req, res) => {
+  try {
+    const validOutcomes = ["Answered", "No Reply", "Gate Drop Requested"];
+    const { orderId, outcome, note } = req.body || {};
+    if (!orderId || !validOutcomes.includes(outcome)) {
+      return res.status(400).json({ message: "Order ID and valid contact outcome are required" });
+    }
+    const order = await Order.findOne({ orderId });
+    if (!order) return res.status(404).json({ message: "Order not found" });
+    if (!isAuthorizedForOrder(order, req.user)) {
+      return res.status(403).json({ message: "Not authorized for this order" });
+    }
+
+    const cleanNote = (note || "").toString().trim();
+    order.contactOutcome = { status: outcome, note: cleanNote, timestamp: new Date() };
+    pushTimeline(order, {
+      status: order.orderStatus,
+      note: `Contact Attempt (${outcome})${cleanNote ? `: ${cleanNote}` : ""}`,
+      user: req.user,
+    });
+    await order.save();
+    broadcastEvent("order:updated", { orderId: order.orderId });
+    res.json(order);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Batch 14 Feature 4: Hub Parcel Scan Intake (Assigned -> Out for Delivery)
+exports.pickupScanOrder = async (req, res) => {
+  try {
+    const code = (req.body?.code || req.body?.orderId || "").toString().trim();
+    if (!code) {
+      return res.status(400).json({ message: "Order ID or security seal code is required" });
+    }
+
+    const order = await Order.findOne({
+      assignedDeliveryBoy: req.user._id,
+      $or: [{ orderId: code }, { sealNumber: code.toUpperCase() }],
+    });
+    if (!order) {
+      return res.status(404).json({ message: "No assigned parcel found matching that code" });
+    }
+    if (order.orderStatus === "Delivered" || order.orderStatus === "Cancelled") {
+      return res.status(400).json({ message: `Order is already ${order.orderStatus}` });
+    }
+
+    order.orderStatus = "Out for Delivery";
+    pushTimeline(order, {
+      status: "Out for Delivery",
+      note: "Rider scanned & picked up parcel at Hub Dispatch Desk",
+      user: req.user,
+    });
+    await order.save();
+    broadcastEvent("order:updated", { orderId: order.orderId });
+    res.json({ message: `${order.orderId} marked Out for Delivery`, order });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Batch 14 Feature 3: Rider Personal Performance & SLA Insights
+exports.getMyPerformance = async (req, res) => {
+  try {
+    const myOrders = await Order.find({ assignedDeliveryBoy: req.user._id }).lean();
+    const delivered = myOrders.filter((o) => o.orderStatus === "Delivered");
+    const failed = myOrders.filter((o) => o.orderStatus === "Failed Attempt");
+
+    let slaEvaluated = 0;
+    let slaOnTime = 0;
+    let coldEvaluated = 0;
+    let coldClean = 0;
+    let ratingSum = 0;
+    let ratingCount = 0;
+    const recentFeedback = [];
+
+    for (const o of delivered) {
+      if (o.promisedBy && o.deliveredAt) {
+        slaEvaluated += 1;
+        if (new Date(o.deliveredAt) <= new Date(o.promisedBy)) slaOnTime += 1;
+      }
+      if (o.requiresColdChain) {
+        coldEvaluated += 1;
+        if (!o.tempExcursion) coldClean += 1;
+      }
+      if (o.customerRating?.score) {
+        ratingSum += Number(o.customerRating.score);
+        ratingCount += 1;
+        if (recentFeedback.length < 8) {
+          recentFeedback.push({
+            orderId: o.orderId,
+            score: o.customerRating.score,
+            feedback: o.customerRating.feedback || "",
+            ratedAt: o.customerRating.ratedAt || o.deliveredAt,
+          });
+        }
+      }
+    }
+
+    res.json({
+      totalAssigned: myOrders.length,
+      deliveredCount: delivered.length,
+      failedCount: failed.length,
+      slaOnTimePct: slaEvaluated > 0 ? Math.round((slaOnTime / slaEvaluated) * 100) : 100,
+      coldChainCompliancePct: coldEvaluated > 0 ? Math.round((coldClean / coldEvaluated) * 100) : 100,
+      avgRating: ratingCount > 0 ? Number((ratingSum / ratingCount).toFixed(2)) : null,
+      ratingCount,
+      recentFeedback,
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Batch 14 Feature 6: Rider Own Document & Compliance Vault
+exports.getMyCredentials = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id)
+      .select("name phone licenseNumber licenseExpiry insuranceExpiry backgroundVerified safetyScore kycVerified")
+      .lean();
+    const escapedName = (user?.name || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const certs = escapedName
+      ? await StaffCredential.find({ staffName: { $regex: new RegExp(`^${escapedName}$`, "i") } })
+          .sort({ expiryDate: 1 })
+          .lean()
+      : [];
+    res.json({ profile: user, certificates: certs });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Batch 14 Feature 8: Assigned Medical Rental Pickups Queue
+exports.getMyRentals = async (req, res) => {
+  try {
+    const riderName = (req.user?.name || "").trim();
+    const list = await MedicalRental.find({
+      status: { $in: ["Active", "Overdue"] },
+      ...(riderName ? { assignedRider: { $regex: new RegExp(riderName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") } } : {}),
+    })
+      .sort({ dueReturnAt: 1 })
+      .lean();
+    res.json(list);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+exports.pickupMyRental = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid rental ID" });
+    }
+    const doc = await MedicalRental.findById(req.params.id);
+    if (!doc) return res.status(404).json({ message: "Rental record not found" });
+
+    doc.status = "Returned";
+    doc.returnedAt = new Date();
+    doc.conditionOnReturn =
+      (req.body?.conditionOnReturn || `Picked up by ${req.user?.name || "Rider"}`).toString().trim();
+    await doc.save();
+
+    res.json(doc);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Batch 14 Feature 9: Live Shift Dispatch Briefing Counts
+exports.getRiderBriefing = async (req, res) => {
+  try {
+    const activeOrders = await Order.find({
+      assignedDeliveryBoy: req.user._id,
+      orderStatus: { $in: ["Assigned", "Out for Delivery"] },
+    }).lean();
+
+    const coldChainCount = activeOrders.filter((o) => o.requiresColdChain).length;
+    const urgentClinicalCount = activeOrders.filter(
+      (o) => o.priority === "Urgent" || (o.clinicalUrgency && o.clinicalUrgency !== "Routine")
+    ).length;
+    const sealedCount = activeOrders.filter((o) => Boolean(o.sealNumber)).length;
+
+    res.json({
+      activeStopCount: activeOrders.length,
+      coldChainCount,
+      urgentClinicalCount,
+      sealedCount,
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
 // Rider Insulated Box Cold-Chain Temp Log
 exports.getMyBagTempLogs = async (req, res) => {
   try {
@@ -900,6 +1150,200 @@ exports.verifyCodDeposit = async (req, res) => {
   }
 };
 
+// Batch 14 Feature 1: Rider Pre-Delivery Customer Contact Outcome Logger
+exports.logContactAttempt = async (req, res) => {
+  try {
+    const validOutcomes = ["Answered", "No Reply", "Gate Drop Requested"];
+    const { orderId, outcome, note } = req.body || {};
+    if (!orderId || !validOutcomes.includes(outcome)) {
+      return res.status(400).json({ message: "Order ID and valid contact outcome are required" });
+    }
+    const order = await Order.findOne({ orderId });
+    if (!order) return res.status(404).json({ message: "Order not found" });
+    if (!isAuthorizedForOrder(order, req.user)) {
+      return res.status(403).json({ message: "Not authorized for this order" });
+    }
+
+    const cleanNote = (note || "").toString().trim();
+    order.contactOutcome = { status: outcome, note: cleanNote, timestamp: new Date() };
+    pushTimeline(order, {
+      status: order.orderStatus,
+      note: `Contact Attempt (${outcome})${cleanNote ? `: ${cleanNote}` : ""}`,
+      user: req.user,
+    });
+    await order.save();
+    broadcastEvent("order:updated", { orderId: order.orderId });
+    res.json(order);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Batch 14 Feature 4: Hub Parcel Scan Intake (Assigned -> Out for Delivery)
+exports.pickupScanOrder = async (req, res) => {
+  try {
+    const code = (req.body?.code || req.body?.orderId || "").toString().trim();
+    if (!code) {
+      return res.status(400).json({ message: "Order ID or security seal code is required" });
+    }
+
+    const order = await Order.findOne({
+      assignedDeliveryBoy: req.user._id,
+      $or: [{ orderId: code }, { sealNumber: code.toUpperCase() }],
+    });
+    if (!order) {
+      return res.status(404).json({ message: "No assigned parcel found matching that code" });
+    }
+    if (order.orderStatus === "Delivered" || order.orderStatus === "Cancelled") {
+      return res.status(400).json({ message: `Order is already ${order.orderStatus}` });
+    }
+
+    order.orderStatus = "Out for Delivery";
+    pushTimeline(order, {
+      status: "Out for Delivery",
+      note: "Rider scanned & picked up parcel at Hub Dispatch Desk",
+      user: req.user,
+    });
+    await order.save();
+    broadcastEvent("order:updated", { orderId: order.orderId });
+    res.json({ message: `${order.orderId} marked Out for Delivery`, order });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Batch 14 Feature 3: Rider Personal Performance & SLA Insights
+exports.getMyPerformance = async (req, res) => {
+  try {
+    const myOrders = await Order.find({ assignedDeliveryBoy: req.user._id }).lean();
+    const delivered = myOrders.filter((o) => o.orderStatus === "Delivered");
+    const failed = myOrders.filter((o) => o.orderStatus === "Failed Attempt");
+
+    let slaEvaluated = 0;
+    let slaOnTime = 0;
+    let coldEvaluated = 0;
+    let coldClean = 0;
+    let ratingSum = 0;
+    let ratingCount = 0;
+    const recentFeedback = [];
+
+    for (const o of delivered) {
+      if (o.promisedBy && o.deliveredAt) {
+        slaEvaluated += 1;
+        if (new Date(o.deliveredAt) <= new Date(o.promisedBy)) slaOnTime += 1;
+      }
+      if (o.requiresColdChain) {
+        coldEvaluated += 1;
+        if (!o.tempExcursion) coldClean += 1;
+      }
+      if (o.customerRating?.score) {
+        ratingSum += Number(o.customerRating.score);
+        ratingCount += 1;
+        if (recentFeedback.length < 8) {
+          recentFeedback.push({
+            orderId: o.orderId,
+            score: o.customerRating.score,
+            feedback: o.customerRating.feedback || "",
+            ratedAt: o.customerRating.ratedAt || o.deliveredAt,
+          });
+        }
+      }
+    }
+
+    res.json({
+      totalAssigned: myOrders.length,
+      deliveredCount: delivered.length,
+      failedCount: failed.length,
+      slaOnTimePct: slaEvaluated > 0 ? Math.round((slaOnTime / slaEvaluated) * 100) : 100,
+      coldChainCompliancePct: coldEvaluated > 0 ? Math.round((coldClean / coldEvaluated) * 100) : 100,
+      avgRating: ratingCount > 0 ? Number((ratingSum / ratingCount).toFixed(2)) : null,
+      ratingCount,
+      recentFeedback,
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Batch 14 Feature 6: Rider Own Document & Compliance Vault
+exports.getMyCredentials = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id)
+      .select("name phone licenseNumber licenseExpiry insuranceExpiry backgroundVerified safetyScore kycVerified")
+      .lean();
+    const escapedName = (user?.name || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const certs = escapedName
+      ? await StaffCredential.find({ staffName: { $regex: new RegExp(`^${escapedName}$`, "i") } })
+          .sort({ expiryDate: 1 })
+          .lean()
+      : [];
+    res.json({ profile: user, certificates: certs });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Batch 14 Feature 8: Assigned Medical Rental Pickups Queue
+exports.getMyRentals = async (req, res) => {
+  try {
+    const riderName = (req.user?.name || "").trim();
+    const list = await MedicalRental.find({
+      status: { $in: ["Active", "Overdue"] },
+      ...(riderName ? { assignedRider: { $regex: new RegExp(riderName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") } } : {}),
+    })
+      .sort({ dueReturnAt: 1 })
+      .lean();
+    res.json(list);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+exports.pickupMyRental = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid rental ID" });
+    }
+    const doc = await MedicalRental.findById(req.params.id);
+    if (!doc) return res.status(404).json({ message: "Rental record not found" });
+
+    doc.status = "Returned";
+    doc.returnedAt = new Date();
+    doc.conditionOnReturn =
+      (req.body?.conditionOnReturn || `Picked up by ${req.user?.name || "Rider"}`).toString().trim();
+    await doc.save();
+
+    res.json(doc);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Batch 14 Feature 9: Live Shift Dispatch Briefing Counts
+exports.getRiderBriefing = async (req, res) => {
+  try {
+    const activeOrders = await Order.find({
+      assignedDeliveryBoy: req.user._id,
+      orderStatus: { $in: ["Assigned", "Out for Delivery"] },
+    }).lean();
+
+    const coldChainCount = activeOrders.filter((o) => o.requiresColdChain).length;
+    const urgentClinicalCount = activeOrders.filter(
+      (o) => o.priority === "Urgent" || (o.clinicalUrgency && o.clinicalUrgency !== "Routine")
+    ).length;
+    const sealedCount = activeOrders.filter((o) => Boolean(o.sealNumber)).length;
+
+    res.json({
+      activeStopCount: activeOrders.length,
+      coldChainCount,
+      urgentClinicalCount,
+      sealedCount,
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
 // Rider Return-to-Origin (RTO) Hub Counter Handover
 exports.rtoHandover = async (req, res) => {
   try {
@@ -985,6 +1429,200 @@ exports.resolveFloatRequest = async (req, res) => {
     await doc.save();
 
     res.json(doc);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Batch 14 Feature 1: Rider Pre-Delivery Customer Contact Outcome Logger
+exports.logContactAttempt = async (req, res) => {
+  try {
+    const validOutcomes = ["Answered", "No Reply", "Gate Drop Requested"];
+    const { orderId, outcome, note } = req.body || {};
+    if (!orderId || !validOutcomes.includes(outcome)) {
+      return res.status(400).json({ message: "Order ID and valid contact outcome are required" });
+    }
+    const order = await Order.findOne({ orderId });
+    if (!order) return res.status(404).json({ message: "Order not found" });
+    if (!isAuthorizedForOrder(order, req.user)) {
+      return res.status(403).json({ message: "Not authorized for this order" });
+    }
+
+    const cleanNote = (note || "").toString().trim();
+    order.contactOutcome = { status: outcome, note: cleanNote, timestamp: new Date() };
+    pushTimeline(order, {
+      status: order.orderStatus,
+      note: `Contact Attempt (${outcome})${cleanNote ? `: ${cleanNote}` : ""}`,
+      user: req.user,
+    });
+    await order.save();
+    broadcastEvent("order:updated", { orderId: order.orderId });
+    res.json(order);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Batch 14 Feature 4: Hub Parcel Scan Intake (Assigned -> Out for Delivery)
+exports.pickupScanOrder = async (req, res) => {
+  try {
+    const code = (req.body?.code || req.body?.orderId || "").toString().trim();
+    if (!code) {
+      return res.status(400).json({ message: "Order ID or security seal code is required" });
+    }
+
+    const order = await Order.findOne({
+      assignedDeliveryBoy: req.user._id,
+      $or: [{ orderId: code }, { sealNumber: code.toUpperCase() }],
+    });
+    if (!order) {
+      return res.status(404).json({ message: "No assigned parcel found matching that code" });
+    }
+    if (order.orderStatus === "Delivered" || order.orderStatus === "Cancelled") {
+      return res.status(400).json({ message: `Order is already ${order.orderStatus}` });
+    }
+
+    order.orderStatus = "Out for Delivery";
+    pushTimeline(order, {
+      status: "Out for Delivery",
+      note: "Rider scanned & picked up parcel at Hub Dispatch Desk",
+      user: req.user,
+    });
+    await order.save();
+    broadcastEvent("order:updated", { orderId: order.orderId });
+    res.json({ message: `${order.orderId} marked Out for Delivery`, order });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Batch 14 Feature 3: Rider Personal Performance & SLA Insights
+exports.getMyPerformance = async (req, res) => {
+  try {
+    const myOrders = await Order.find({ assignedDeliveryBoy: req.user._id }).lean();
+    const delivered = myOrders.filter((o) => o.orderStatus === "Delivered");
+    const failed = myOrders.filter((o) => o.orderStatus === "Failed Attempt");
+
+    let slaEvaluated = 0;
+    let slaOnTime = 0;
+    let coldEvaluated = 0;
+    let coldClean = 0;
+    let ratingSum = 0;
+    let ratingCount = 0;
+    const recentFeedback = [];
+
+    for (const o of delivered) {
+      if (o.promisedBy && o.deliveredAt) {
+        slaEvaluated += 1;
+        if (new Date(o.deliveredAt) <= new Date(o.promisedBy)) slaOnTime += 1;
+      }
+      if (o.requiresColdChain) {
+        coldEvaluated += 1;
+        if (!o.tempExcursion) coldClean += 1;
+      }
+      if (o.customerRating?.score) {
+        ratingSum += Number(o.customerRating.score);
+        ratingCount += 1;
+        if (recentFeedback.length < 8) {
+          recentFeedback.push({
+            orderId: o.orderId,
+            score: o.customerRating.score,
+            feedback: o.customerRating.feedback || "",
+            ratedAt: o.customerRating.ratedAt || o.deliveredAt,
+          });
+        }
+      }
+    }
+
+    res.json({
+      totalAssigned: myOrders.length,
+      deliveredCount: delivered.length,
+      failedCount: failed.length,
+      slaOnTimePct: slaEvaluated > 0 ? Math.round((slaOnTime / slaEvaluated) * 100) : 100,
+      coldChainCompliancePct: coldEvaluated > 0 ? Math.round((coldClean / coldEvaluated) * 100) : 100,
+      avgRating: ratingCount > 0 ? Number((ratingSum / ratingCount).toFixed(2)) : null,
+      ratingCount,
+      recentFeedback,
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Batch 14 Feature 6: Rider Own Document & Compliance Vault
+exports.getMyCredentials = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id)
+      .select("name phone licenseNumber licenseExpiry insuranceExpiry backgroundVerified safetyScore kycVerified")
+      .lean();
+    const escapedName = (user?.name || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const certs = escapedName
+      ? await StaffCredential.find({ staffName: { $regex: new RegExp(`^${escapedName}$`, "i") } })
+          .sort({ expiryDate: 1 })
+          .lean()
+      : [];
+    res.json({ profile: user, certificates: certs });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Batch 14 Feature 8: Assigned Medical Rental Pickups Queue
+exports.getMyRentals = async (req, res) => {
+  try {
+    const riderName = (req.user?.name || "").trim();
+    const list = await MedicalRental.find({
+      status: { $in: ["Active", "Overdue"] },
+      ...(riderName ? { assignedRider: { $regex: new RegExp(riderName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") } } : {}),
+    })
+      .sort({ dueReturnAt: 1 })
+      .lean();
+    res.json(list);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+exports.pickupMyRental = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid rental ID" });
+    }
+    const doc = await MedicalRental.findById(req.params.id);
+    if (!doc) return res.status(404).json({ message: "Rental record not found" });
+
+    doc.status = "Returned";
+    doc.returnedAt = new Date();
+    doc.conditionOnReturn =
+      (req.body?.conditionOnReturn || `Picked up by ${req.user?.name || "Rider"}`).toString().trim();
+    await doc.save();
+
+    res.json(doc);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Batch 14 Feature 9: Live Shift Dispatch Briefing Counts
+exports.getRiderBriefing = async (req, res) => {
+  try {
+    const activeOrders = await Order.find({
+      assignedDeliveryBoy: req.user._id,
+      orderStatus: { $in: ["Assigned", "Out for Delivery"] },
+    }).lean();
+
+    const coldChainCount = activeOrders.filter((o) => o.requiresColdChain).length;
+    const urgentClinicalCount = activeOrders.filter(
+      (o) => o.priority === "Urgent" || (o.clinicalUrgency && o.clinicalUrgency !== "Routine")
+    ).length;
+    const sealedCount = activeOrders.filter((o) => Boolean(o.sealNumber)).length;
+
+    res.json({
+      activeStopCount: activeOrders.length,
+      coldChainCount,
+      urgentClinicalCount,
+      sealedCount,
+    });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

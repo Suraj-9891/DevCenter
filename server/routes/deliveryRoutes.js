@@ -24,6 +24,13 @@ const {
   getFloatRequests,
   createFloatRequest,
   resolveFloatRequest,
+  logContactAttempt,
+  pickupScanOrder,
+  getMyPerformance,
+  getMyCredentials,
+  getMyRentals,
+  pickupMyRental,
+  getRiderBriefing,
 } = require("../controllers/deliveryController");
 
 const { protect, admin } = require("../middlewares/authMiddleware");
@@ -46,6 +53,15 @@ router.post("/rto-handover", protect, rtoHandover);
 router.get("/float-requests", protect, getFloatRequests);
 router.post("/float-requests", protect, createFloatRequest);
 router.put("/float-requests/:id/resolve", protect, admin, resolveFloatRequest);
+
+// Batch 14 Rider Execution & Field Insights
+router.post("/contact-attempt", protect, logContactAttempt);
+router.post("/pickup-scan", protect, pickupScanOrder);
+router.get("/my-performance", protect, getMyPerformance);
+router.get("/my-credentials", protect, getMyCredentials);
+router.get("/my-rentals", protect, getMyRentals);
+router.put("/my-rentals/:id/pickup", protect, pickupMyRental);
+router.get("/briefing", protect, getRiderBriefing);
 
 // Rider Expenses & Claims
 router.post("/expenses", protect, createExpenseClaim);

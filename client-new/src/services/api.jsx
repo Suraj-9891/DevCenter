@@ -1,8 +1,9 @@
 import axios from "axios";
+import { API_BASE_URL } from "../utils/apiBase";
 
 const API = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || "/api",
-  timeout: 20000,
+  baseURL: API_BASE_URL,
+  timeout: 60000,
 });
 
 API.interceptors.request.use((req) => {

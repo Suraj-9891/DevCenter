@@ -5,6 +5,7 @@ const {
   createUser,
   updateUser,
   updateMyAvailability,
+  updateDutyStatus,
   getShiftLogs,
   submitShiftChecklist,
   clockInShift,
@@ -21,6 +22,7 @@ const router = express.Router();
 
 // Rider / User self-service updates & shift attendance
 router.put("/availability", protect, updateMyAvailability);
+router.put("/duty-status", protect, updateDutyStatus);
 router.get("/shifts", protect, getShiftLogs);
 router.post("/shift-checklist", protect, submitShiftChecklist);
 router.post("/shifts/clock-in", protect, clockInShift);

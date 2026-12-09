@@ -56,7 +56,7 @@ function DeliveryRoutePage() {
   const mapsUrl = buildMultiStopMapsUrl(stops);
 
   return (
-    <div className="min-h-screen bg-[#020617] text-slate-200 pb-8">
+    <div className="min-h-screen bg-[#020617] text-slate-200 pb-24 lg:pb-12">
       <Navbar />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -113,6 +113,19 @@ function DeliveryRoutePage() {
                           URGENT
                         </span>
                       )}
+                      {o.clinicalUrgency && o.clinicalUrgency !== "Routine" && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-500/30">
+                          {o.clinicalUrgency}
+                        </span>
+                      )}
+                      {o.deliverySlot && o.deliverySlot !== "Anytime" && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300">
+                          {o.deliverySlot}
+                        </span>
+                      )}
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/5 text-slate-300">
+                        {o.paymentMethod}: ₹{Number(o.totalAmount || 0).toLocaleString()}
+                      </span>
                     </div>
                     <p className="text-xs text-slate-300 mt-1 flex items-center gap-1.5">
                       <FiMapPin className="text-slate-400 shrink-0" />
@@ -122,6 +135,16 @@ function DeliveryRoutePage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+                      [o.address, o.location, o.city, o.zipCode].filter(Boolean).join(", ")
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-200 text-xs font-bold inline-flex items-center gap-1.5"
+                  >
+                    <FiNavigation size={13} /> Navigate
+                  </a>
                   {o.contact && (
                     <a
                       href={`tel:${o.contact}`}

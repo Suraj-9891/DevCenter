@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { API_BASE_URL } from "../utils/apiBase";
 
 export function useLiveEvents(onEvent, enabled = true) {
   const cbRef = useRef(onEvent);
@@ -10,8 +11,7 @@ export function useLiveEvents(onEvent, enabled = true) {
   useEffect(() => {
     if (!enabled || typeof EventSource === "undefined") return;
 
-    const apiBase = (import.meta.env.VITE_API_URL || "/api").replace(/\/+$/, "");
-    const es = new EventSource(`${apiBase}/events/stream`);
+    const es = new EventSource(`${API_BASE_URL}/events/stream`);
     const handler = (ev) => {
       try {
         const parsed = JSON.parse(ev.data);

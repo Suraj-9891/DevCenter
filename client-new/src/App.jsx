@@ -64,6 +64,7 @@ const PowerBackupPage = lazy(() => import("./pages/PowerBackupPage"));
 const CapaPage = lazy(() => import("./pages/CapaPage"));
 const DeliveryRoutePage = lazy(() => import("./pages/DeliveryRoutePage"));
 const DeliveryGearPage = lazy(() => import("./pages/DeliveryGearPage"));
+const DeliveryPerformancePage = lazy(() => import("./pages/DeliveryPerformancePage"));
 
 function PageLoader() {
   return (
@@ -663,6 +664,17 @@ function App() {
                 <ProtectedRoute role="delivery">
                   <DeliveryShell>
                     <SopPage />
+                  </DeliveryShell>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/delivery/performance"
+              element={
+                <ProtectedRoute role="delivery">
+                  <DeliveryShell>
+                    <DeliveryPerformancePage />
                   </DeliveryShell>
                 </ProtectedRoute>
               }

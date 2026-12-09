@@ -16,6 +16,7 @@ import {
   FiLogOut,
   FiMapPin,
   FiSearch,
+  FiTrendingUp,
   FiTruck,
   FiX,
 } from "react-icons/fi";
@@ -35,6 +36,7 @@ const DELIVERY_GROUPS = [
     items: [
       { to: "/delivery/gear", label: "My Gear & Lab", icon: FiArchive },
       { to: "/delivery/earnings", label: "Earnings & Cash", icon: FiDollarSign },
+      { to: "/delivery/performance", label: "My Performance", icon: FiTrendingUp },
     ],
   },
   {

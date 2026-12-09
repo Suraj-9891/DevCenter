@@ -43,7 +43,11 @@ function DeliveryDashboard() {
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [filter, setFilter] = useState("ALL");
   const [online, setOnline] = useState(userInfo?.isAvailable !== false);
+  const [dutyStatus, setDutyStatus] = useState(
+    userInfo?.dutyStatus || (userInfo?.isAvailable === false ? "Off Duty" : "On Duty")
+  );
   const [togglingOnline, setTogglingOnline] = useState(false);
+  const [briefing, setBriefing] = useState(null);
   const [gpsActive, setGpsActive] = useState(false);
   const [myRank, setMyRank] = useState(null);
   const [checklist, setChecklist] = useState({
@@ -181,6 +185,11 @@ function DeliveryDashboard() {
         if (active && data) setHubSupport(data);
       })
       .catch(() => {});
+    API.get("/delivery/briefing")
+      .then(({ data }) => {
+        if (active && data) setBriefing(data);
+      })
+      .catch(() => {});
     const unsubQueue = subscribeOfflineQueue((q) => {
       if (active) setOfflineItems(q);
     });
@@ -212,12 +221,36 @@ function DeliveryDashboard() {
 
     try {
       await API.put("/users/availability", { isAvailable: nextState });
+      const nextDuty = nextState ? "On Duty" : "Off Duty";
+      setDutyStatus(nextDuty);
       if (userInfo) {
-        dispatch(setCredentials({ ...userInfo, isAvailable: nextState }));
+        dispatch(setCredentials({ ...userInfo, isAvailable: nextState, dutyStatus: nextDuty }));
       }
     } catch (err) {
       console.error("Failed to update availability:", err);
       setOnline(!nextState);
+    } finally {
+      setTogglingOnline(false);
+    }
+  };
+
+  const handleSetDutyStatus = async (nextDuty) => {
+    try {
+      setTogglingOnline(true);
+      const { data } = await API.put("/users/duty-status", { dutyStatus: nextDuty });
+      setDutyStatus(data.dutyStatus);
+      setOnline(Boolean(data.isAvailable));
+      if (userInfo) {
+        dispatch(
+          setCredentials({
+            ...userInfo,
+            dutyStatus: data.dutyStatus,
+            isAvailable: Boolean(data.isAvailable),
+          })
+        );
+      }
+    } catch (err) {
+      console.error("Duty update failed:", err);
     } finally {
       setTogglingOnline(false);
     }
@@ -374,6 +407,34 @@ function DeliveryDashboard() {
             >
               Hub Hotline
             </button>
+            <Link
+              to="/delivery/performance"
+              className="min-h-[42px] px-3.5 py-2 rounded-2xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/30 text-violet-200 text-xs font-bold flex items-center justify-center text-center transition"
+            >
+              My Insights
+            </Link>
+            {/* 3-State Duty / Break Toggle */}
+            <div className="col-span-2 sm:col-span-3 inline-flex rounded-2xl bg-slate-900/90 border border-white/10 p-1 gap-1">
+              {["On Duty", "On Break", "Off Duty"].map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  disabled={togglingOnline}
+                  onClick={() => handleSetDutyStatus(st)}
+                  className={`flex-1 px-3 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider cursor-pointer transition ${
+                    dutyStatus === st
+                      ? st === "On Duty"
+                        ? "bg-emerald-500 text-slate-950"
+                        : st === "On Break"
+                        ? "bg-amber-400 text-slate-950"
+                        : "bg-rose-500 text-white"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  {st}
+                </button>
+              ))}
+            </div>
             <button
               type="button"
               disabled={shiftBusy}
@@ -535,6 +596,46 @@ function DeliveryDashboard() {
             </div>
           );
         })()}
+
+        {/* Live Shift Briefing Strip & Counter Handover Card */}
+        {briefing && (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+            <div className="p-3.5 rounded-2xl bg-slate-900/70 border border-white/10">
+              <p className="text-[10px] font-bold uppercase text-slate-400">Active Stops</p>
+              <p className="text-xl font-black text-white mt-0.5">{briefing.activeStopCount}</p>
+            </div>
+            <div className="p-3.5 rounded-2xl bg-cyan-950/30 border border-cyan-500/25">
+              <p className="text-[10px] font-bold uppercase text-cyan-300">Cold-Chain Active</p>
+              <p className="text-xl font-black text-cyan-200 mt-0.5">{briefing.coldChainCount}</p>
+            </div>
+            <div className="p-3.5 rounded-2xl bg-rose-950/30 border border-rose-500/25">
+              <p className="text-[10px] font-bold uppercase text-rose-300">ICU / Urgent Stops</p>
+              <p className="text-xl font-black text-rose-200 mt-0.5">{briefing.urgentClinicalCount}</p>
+            </div>
+            <div className="p-3.5 rounded-2xl bg-violet-950/30 border border-violet-500/25">
+              <p className="text-[10px] font-bold uppercase text-violet-300">Sealed Bags</p>
+              <p className="text-xl font-black text-violet-200 mt-0.5">{briefing.sealedCount}</p>
+            </div>
+          </div>
+        )}
+
+        {earningsSummary?.shiftHandover && (
+          <div className="mb-6 p-4 sm:p-5 rounded-3xl bg-slate-900/70 border border-amber-500/25 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-[10px] uppercase tracking-widest text-amber-300 font-black">
+                Shift-End Counter Cash Reconciliation
+              </p>
+              <p className="text-xs text-slate-300 mt-0.5">
+                Delivered Today: <strong>{earningsSummary.shiftHandover.todayDeliveredCount}</strong> &bull;
+                Today COD: <strong>₹{Number(earningsSummary.shiftHandover.todayCodCollected || 0).toLocaleString()}</strong> &bull;
+                Deposits Verified: <strong>₹{Number(earningsSummary.shiftHandover.todayVerifiedDeposits || 0).toLocaleString()}</strong>
+              </p>
+            </div>
+            <div className="px-4 py-2 rounded-2xl bg-amber-500/15 border border-amber-500/35 text-xs font-black text-amber-200">
+              Net Handover Due: ₹{Number(earningsSummary.shiftHandover.netHandoverDue || 0).toLocaleString()}
+            </div>
+          </div>
+        )}
 
         {/* Stats Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 sm:gap-6 mb-8">
