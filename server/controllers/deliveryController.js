@@ -10,6 +10,7 @@ const CodDepositRequest = require("../models/CodDepositRequest");
 const RiderFloatRequest = require("../models/RiderFloatRequest");
 const StaffCredential = require("../models/StaffCredential");
 const MedicalRental = require("../models/MedicalRental");
+const RiderAdjustment = require("../models/RiderAdjustment");
 const User = require("../models/User");
 const Notification = require("../models/Notification");
 const { broadcastEvent } = require("../utils/eventBus");
@@ -1622,6 +1623,130 @@ exports.getRiderBriefing = async (req, res) => {
       coldChainCount,
       urgentClinicalCount,
       sealedCount,
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Top 5 Delivery Feature 1: Multi-Parcel Batch Hub Scan Intake (Assigned -> Out for Delivery)
+exports.pickupScanBatch = async (req, res) => {
+  try {
+    const rawCodes = Array.isArray(req.body?.codes) ? req.body.codes : [];
+    const cleanCodes = Array.from(
+      new Set(
+        rawCodes
+          .map((c) => (c || "").toString().trim())
+          .filter(Boolean)
+          .slice(0, 50)
+      )
+    );
+    if (cleanCodes.length === 0) {
+      return res.status(400).json({ message: "At least one Order ID or seal code is required" });
+    }
+
+    const upperCodes = cleanCodes.map((c) => c.toUpperCase());
+    const matchingOrders = await Order.find({
+      assignedDeliveryBoy: req.user._id,
+      $or: [{ orderId: { $in: cleanCodes } }, { sealNumber: { $in: upperCodes } }],
+    });
+
+    const updatedOrderIds = [];
+    const skipped = [];
+
+    for (const order of matchingOrders) {
+      if (order.orderStatus === "Delivered" || order.orderStatus === "Cancelled") {
+        skipped.push({ orderId: order.orderId, reason: `Already ${order.orderStatus}` });
+        continue;
+      }
+      if (order.orderStatus === "Out for Delivery") {
+        skipped.push({ orderId: order.orderId, reason: "Already Out for Delivery" });
+        continue;
+      }
+      order.orderStatus = "Out for Delivery";
+      pushTimeline(order, {
+        status: "Out for Delivery",
+        note: "Rider batch-scanned parcel at Hub Dispatch Desk",
+        user: req.user,
+      });
+      await order.save();
+      updatedOrderIds.push(order.orderId);
+      broadcastEvent("order:updated", { orderId: order.orderId });
+    }
+
+    res.json({
+      message: `Dispatched ${updatedOrderIds.length} parcel(s) Out for Delivery`,
+      updatedCount: updatedOrderIds.length,
+      updatedOrderIds,
+      skipped,
+      notFoundCount: Math.max(0, cleanCodes.length - matchingOrders.length),
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Top 5 Delivery Feature 2: Rider Bonuses, Incentives & Ledger Adjustments View
+exports.getMyAdjustments = async (req, res) => {
+  try {
+    const items = await RiderAdjustment.find({ rider: req.user._id })
+      .sort({ createdAt: -1 })
+      .lean();
+
+    let bonusTotal = 0;
+    let deductionTotal = 0;
+    for (const item of items) {
+      const amt = Number(item.amount) || 0;
+      if (item.type === "SLA Penalty" || item.type === "Damage Recovery") {
+        deductionTotal += amt;
+      } else {
+        bonusTotal += amt;
+      }
+    }
+
+    res.json({
+      items,
+      bonusTotal: Math.round(bonusTotal * 100) / 100,
+      deductionTotal: Math.round(deductionTotal * 100) / 100,
+      netAdjustment: Math.round((bonusTotal - deductionTotal) * 100) / 100,
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Top 5 Delivery Feature 5: 1-Tap Live Traffic / Field Delay ETA Broadcast
+exports.reportDeliveryDelay = async (req, res) => {
+  try {
+    const { orderId, delayMinutes, reason } = req.body || {};
+    if (!orderId) return res.status(400).json({ message: "Order ID is required" });
+    const mins = Math.min(180, Math.max(5, Number(delayMinutes) || 15));
+    const cleanReason = (reason || "Traffic / Route Delay").toString().trim();
+
+    const order = await Order.findOne({ orderId });
+    if (!order) return res.status(404).json({ message: "Order not found" });
+    if (!isAuthorizedForOrder(order, req.user)) {
+      return res.status(403).json({ message: "Not authorized for this order" });
+    }
+    if (order.orderStatus === "Delivered" || order.orderStatus === "Cancelled") {
+      return res.status(400).json({ message: `Order is already ${order.orderStatus}` });
+    }
+
+    if (order.promisedBy) {
+      order.promisedBy = new Date(new Date(order.promisedBy).getTime() + mins * 60000);
+    }
+
+    pushTimeline(order, {
+      status: order.orderStatus,
+      note: `ETA Delay Broadcast (+${mins} mins): ${cleanReason}`,
+      user: req.user,
+    });
+    await order.save();
+    broadcastEvent("order:updated", { orderId: order.orderId });
+
+    res.json({
+      message: `Customer ETA extended by +${mins}m for ${order.orderId}`,
+      order,
     });
   } catch (error) {
     res.status(500).json({ message: error.message });

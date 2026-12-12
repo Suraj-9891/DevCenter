@@ -18,6 +18,7 @@ const {
   getZoneSlaMatrix,
   getShiftAudit,
   getAdminInsights,
+  getAdminPnlSummary,
 } = require("../controllers/dashboardController");
 const { protect, admin } = require("../middlewares/authMiddleware");
 
@@ -41,5 +42,6 @@ router.post("/sla-breaches/:orderId/compensate", protect, admin, compensateSlaBr
 router.get("/zone-sla", protect, admin, getZoneSlaMatrix);
 router.get("/shift-audit", protect, admin, getShiftAudit);
 router.get("/admin-insights", protect, admin, getAdminInsights);
+router.get("/pnl-summary", protect, admin, getAdminPnlSummary);
 
 module.exports = router;

@@ -19,6 +19,8 @@ const PowerBackupLog = require("../models/PowerBackupLog");
 const MedicalRental = require("../models/MedicalRental");
 const CapaTicket = require("../models/CapaTicket");
 const AdrReport = require("../models/AdrReport");
+const RiderAdjustment = require("../models/RiderAdjustment");
+const SpoilageClaim = require("../models/SpoilageClaim");
 const { recordAudit } = require("../middlewares/rateLimiter");
 const { adjustWalletInternal } = require("./walletController");
 
@@ -841,6 +843,70 @@ exports.getAdminInsights = async (req, res) => {
       activeRentalsCount,
       openCapaCount,
       openAdrCount,
+    });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+// Batch 16 Feature 10: Executive Financial Net P&L & Margin Analytics
+exports.getAdminPnlSummary = async (req, res) => {
+  try {
+    const { from, to } = req.query || {};
+    const dateFilter = {};
+    if (from || to) {
+      dateFilter.createdAt = {};
+      if (from) dateFilter.createdAt.$gte = new Date(from);
+      if (to) {
+        const end = new Date(to);
+        end.setHours(23, 59, 59, 999);
+        dateFilter.createdAt.$lte = end;
+      }
+    }
+
+    const [orders, vendorBills, adjustments, expenses, spoilage] = await Promise.all([
+      Order.find({ orderStatus: "Delivered", ...dateFilter })
+        .select("totalAmount gstAmount discountAmount paymentMethod createdAt")
+        .lean(),
+      VendorInvoice.find(dateFilter).select("totalAmount paymentStatus").lean(),
+      RiderAdjustment.find(dateFilter).select("type amount").lean(),
+      ExpenseClaim.find({ status: "Approved", ...dateFilter }).select("amount category").lean(),
+      SpoilageClaim.find(dateFilter).select("estimatedLossInr settledAmountInr").lean(),
+    ]);
+
+    const grossRevenue = orders.reduce((s, o) => s + (Number(o.totalAmount) || 0), 0);
+    const totalGstCollected = orders.reduce((s, o) => s + (Number(o.gstAmount) || 0), 0);
+    const totalDiscounts = orders.reduce((s, o) => s + (Number(o.discountAmount) || 0), 0);
+    const vendorPayables = vendorBills.reduce((s, b) => s + (Number(b.totalAmount) || 0), 0);
+    const riderBonuses = adjustments
+      .filter((a) => a.type === "Bonus" || a.type === "Festival Incentive")
+      .reduce((s, a) => s + (Number(a.amount) || 0), 0);
+    const riderRecoveries = adjustments
+      .filter((a) => a.type === "SLA Penalty" || a.type === "Damage Recovery")
+      .reduce((s, a) => s + (Number(a.amount) || 0), 0);
+    const approvedExpenses = expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const spoilageGrossLoss = spoilage.reduce((s, c) => s + (Number(c.estimatedLossInr) || 0), 0);
+    const spoilageRecovered = spoilage.reduce((s, c) => s + (Number(c.settledAmountInr) || 0), 0);
+    const netSpoilageCost = Math.max(0, spoilageGrossLoss - spoilageRecovered);
+
+    const netOperatingMargin =
+      grossRevenue - totalGstCollected - vendorPayables - riderBonuses + riderRecoveries - approvedExpenses - netSpoilageCost;
+
+    res.json({
+      deliveredOrdersCount: orders.length,
+      grossRevenue: Math.round(grossRevenue * 100) / 100,
+      totalGstCollected: Math.round(totalGstCollected * 100) / 100,
+      totalDiscounts: Math.round(totalDiscounts * 100) / 100,
+      vendorPayables: Math.round(vendorPayables * 100) / 100,
+      riderBonuses: Math.round(riderBonuses * 100) / 100,
+      riderRecoveries: Math.round(riderRecoveries * 100) / 100,
+      approvedExpenses: Math.round(approvedExpenses * 100) / 100,
+      spoilageGrossLoss: Math.round(spoilageGrossLoss * 100) / 100,
+      spoilageRecovered: Math.round(spoilageRecovered * 100) / 100,
+      netSpoilageCost: Math.round(netSpoilageCost * 100) / 100,
+      netOperatingMargin: Math.round(netOperatingMargin * 100) / 100,
+      marginPct:
+        grossRevenue > 0 ? Math.round((netOperatingMargin / grossRevenue) * 1000) / 10 : 0,
     });
   } catch (err) {
     res.status(500).json({ message: err.message });

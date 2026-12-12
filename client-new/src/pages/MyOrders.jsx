@@ -11,6 +11,7 @@ import { enqueueOfflineAction } from "../utils/offlineQueue";
 import { useLiveEvents } from "../hooks/useLiveEvents";
 import PodCaptureModal from "../components/PodCaptureModal";
 import QrScannerModal from "../components/QrScannerModal";
+import InvoiceModal from "../components/InvoiceModal";
 import Swal from "sweetalert2";
 import {
   FaCheckCircle,
@@ -74,6 +75,7 @@ function MyOrders() {
   const [filterMonth, setFilterMonth] = useState("");
   const [scannerOpen, setScannerOpen] = useState(false);
   const [podTarget, setPodTarget] = useState(null);
+  const [receiptOrder, setReceiptOrder] = useState(null);
   const [routeOptimized, setRouteOptimized] = useState(false);
   const [noteInputs, setNoteInputs] = useState({});
   const [reversePickups, setReversePickups] = useState([]);
@@ -1092,7 +1094,15 @@ function MyOrders() {
                     </div>
 
                     {/* Actions */}
-                    <div className="mt-4">
+                    <div className="mt-4 space-y-3">
+                      <button
+                        type="button"
+                        onClick={() => setReceiptOrder(o)}
+                        className="w-full py-2.5 rounded-2xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/30 text-violet-200 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                      >
+                        View Medicines &amp; GST Receipt
+                      </button>
+
                       {o.orderStatus === "Delivered" ? (
                         <div className="bg-emerald-500/5 border border-emerald-500/20 text-emerald-400 font-black py-4 px-4 rounded-3xl flex items-center justify-center gap-3 uppercase tracking-tighter">
                           <FaCheckCircle className="text-xl" /> Order Fulfilled
@@ -1204,6 +1214,47 @@ function MyOrders() {
                             Notify Arriving (~5m)
                           </button>
 
+                          {/* 1-Tap Traffic / Delay ETA Push */}
+                          <div className="p-3 rounded-2xl bg-slate-950/40 border border-white/10 space-y-2">
+                            <p className="text-[10px] font-bold uppercase text-amber-300">
+                              Broadcast Delay ETA Update
+                            </p>
+                            <div className="grid grid-cols-3 gap-1.5">
+                              {[
+                                { mins: 15, reason: "Heavy Traffic Delay" },
+                                { mins: 20, reason: "Counter / Dispatch Wait" },
+                                { mins: 30, reason: "Weather / Route Detour" },
+                              ].map((opt) => (
+                                <button
+                                  key={opt.mins}
+                                  type="button"
+                                  onClick={async () => {
+                                    try {
+                                      const { data } = await API.post("/delivery/report-delay", {
+                                        orderId: o.orderId,
+                                        delayMinutes: opt.mins,
+                                        reason: opt.reason,
+                                      });
+                                      Toast.fire({
+                                        icon: "info",
+                                        title: data?.message || `+${opt.mins}m Delay Logged`,
+                                      });
+                                      loadOrders();
+                                    } catch (err) {
+                                      Toast.fire({
+                                        icon: "error",
+                                        title: err.response?.data?.message || "Delay update failed",
+                                      });
+                                    }
+                                  }}
+                                  className="py-1.5 px-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 text-[10px] font-bold text-amber-200 cursor-pointer"
+                                >
+                                  +{opt.mins}m
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
                           {/* 1-Tap Customer Contact Outcome Log */}
                           <div className="p-3 rounded-2xl bg-slate-950/40 border border-white/10 space-y-2">
                             <div className="flex items-center justify-between text-[10px] font-bold uppercase text-slate-400">
@@ -1302,6 +1353,8 @@ function MyOrders() {
           }
         }}
       />
+
+      <InvoiceModal order={receiptOrder} onClose={() => setReceiptOrder(null)} />
     </div>
   );
 }

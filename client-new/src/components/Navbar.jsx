@@ -111,6 +111,16 @@ const ADMIN_LINKS = [
   { to: "/admin/memberships", label: "Memberships", icon: FiStar },
   { to: "/admin/vault-audits", label: "Vault Audits", icon: FiLock },
   { to: "/admin/rider-adjustments", label: "Rider Adjustments", icon: FiDollarSign },
+  { to: "/admin/interactions", label: "Drug Interactions", icon: FiAlertOctagon },
+  { to: "/admin/contracts", label: "Rate Contracts", icon: FiBriefcase },
+  { to: "/admin/packaging-profiles", label: "Box Pack-Out", icon: FiBox },
+  { to: "/admin/ppe-issue", label: "PPE & Uniforms", icon: FiUserCheck },
+  { to: "/admin/spoilage-claims", label: "Spoilage Claims", icon: FiAlertOctagon },
+  { to: "/admin/hygiene-audits", label: "Hygiene Audits", icon: FiCheckSquare },
+  { to: "/admin/quotas", label: "Clinic Quotas", icon: FiLock },
+  { to: "/admin/holidays", label: "Holidays & Surge", icon: FiCalendar },
+  { to: "/admin/training", label: "SOP Training", icon: FiBookOpen },
+  { to: "/admin/pnl", label: "Net P&L Margin", icon: FiBarChart2 },
   { to: "/admin/settings", label: "Settings", icon: FiSettings },
 ];
 
@@ -159,11 +169,22 @@ function Navbar({ rightSlot = null }) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setCmdOpen((prev) => !prev);
+      } else if (e.key === "Escape") {
+        setMobileOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [hasAdminSidebar]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onEsc = (e) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [mobileOpen]);
 
   const handleLogout = () => {
     setMobileOpen(false);
@@ -173,64 +194,79 @@ function Navbar({ rightSlot = null }) {
 
   return (
     <>
-    <nav className="sticky top-0 z-[100] backdrop-blur-xl bg-[#020617]/85 border-b border-white/10 print:hidden">
-      <div className="max-w-[1600px] mx-auto px-3 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-4">
+    <nav className="sticky top-0 z-[100] w-full max-w-full border-b border-white/10 print:hidden">
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 -z-10 backdrop-blur-xl bg-[#020617]/92 pointer-events-none"
+      />
+      <div className="max-w-[1600px] mx-auto px-3 sm:px-6 py-2.5 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
         {/* Left: Mobile Drawer Button (when Left Sidebar active) + Brand / Page Title */}
-        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+        <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
           {hasLeftSidebar && (
             <button
               type="button"
               aria-label="Open sidebar menu"
               onClick={activeSidebar.openMobile}
-              className="lg:hidden p-2.5 rounded-xl bg-slate-900 border border-white/10 text-slate-200 hover:text-white transition-colors cursor-pointer shrink-0"
+              className="lg:hidden min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-slate-900 border border-white/10 text-slate-200 hover:text-white transition-colors cursor-pointer shrink-0"
             >
-              <FiMenu size={20} />
+              <FiMenu size={19} />
             </button>
           )}
 
           {hasLeftSidebar ? (
             <>
-              <Link to={homePath} className="flex lg:hidden items-center gap-2.5 shrink-0">
-                <div className="w-9 h-9 rounded-xl overflow-hidden border border-white/15 bg-slate-950 p-0.5">
+              <Link to={homePath} className="flex lg:hidden items-center gap-2 min-w-0">
+                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden border border-white/15 bg-slate-950 p-0.5 shrink-0">
                   <img
                     src={HubCenterLogo}
                     alt="HubCenter Logo"
                     className="w-full h-full object-contain rounded-lg"
                   />
                 </div>
-                <span className="text-sm sm:text-base font-black text-white tracking-tight">
-                  HUBCENTER <span className={isAdmin ? "text-violet-400" : "text-amber-400"}>{isAdmin ? "OPS" : "FLEET"}</span>
-                </span>
+                <div className="min-w-0 leading-tight">
+                  <span
+                    className={`block text-[9px] font-black uppercase tracking-[0.16em] truncate ${
+                      isAdmin ? "text-violet-400" : "text-amber-400"
+                    }`}
+                  >
+                    {isAdmin ? "HubCenter Ops" : "HubCenter Fleet"}
+                  </span>
+                  <span className="block text-xs sm:text-sm font-black text-white tracking-tight truncate">
+                    {currentPageItem?.label || (isAdmin ? "Admin Panel" : "Delivery Hub")}
+                  </span>
+                </div>
               </Link>
-              <div className="hidden lg:flex items-center gap-2.5">
-                <span className={`h-2 w-2 rounded-full ${isAdmin ? "bg-violet-500" : "bg-amber-400"}`}></span>
-                <span className="text-sm font-black text-white tracking-tight">
+              <div className="hidden lg:flex items-center gap-2.5 min-w-0">
+                <span className={`h-2 w-2 rounded-full shrink-0 ${isAdmin ? "bg-violet-500" : "bg-amber-400"}`}></span>
+                <span className="text-sm font-black text-white tracking-tight truncate">
                   {currentPageItem?.label || (isAdmin ? "Admin Panel" : "Delivery Hub")}
                 </span>
-                <span className="text-xs text-slate-500 font-medium hidden xl:inline">
+                <span className="text-xs text-slate-500 font-medium hidden xl:inline shrink-0">
                   / {isAdmin ? "HubCenter Operations" : "Delivery Partner Portal"}
                 </span>
               </div>
             </>
           ) : (
-            <Link to={homePath} className="flex items-center gap-3 shrink-0 group">
-              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl overflow-hidden shadow-[0_0_20px_rgba(139,92,246,0.35)] border border-white/15 bg-slate-950 p-0.5 transition-transform group-hover:scale-105">
+            <Link to={homePath} className="flex items-center gap-2.5 sm:gap-3 min-w-0 group">
+              <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-2xl overflow-hidden shadow-[0_0_20px_rgba(139,92,246,0.35)] border border-white/15 bg-slate-950 p-0.5 transition-transform group-hover:scale-105 shrink-0">
                 <img
                   src={HubCenterLogo}
                   alt="HubCenter Logo"
                   className="w-full h-full object-contain rounded-xl"
                 />
               </div>
-              <div>
-                <h1 className="text-lg sm:text-xl font-black tracking-tight text-white flex items-center gap-1.5 leading-none">
+              <div className="min-w-0">
+                <h1 className="text-base sm:text-xl font-black tracking-tight text-white flex items-center gap-1.5 leading-none truncate">
                   HUBCENTER
-                  <span className="bg-gradient-to-r from-violet-400 to-indigo-400 bg-clip-text text-transparent font-semibold text-sm sm:text-base">
+                  <span className="bg-gradient-to-r from-violet-400 to-indigo-400 bg-clip-text text-transparent font-semibold text-xs sm:text-base">
                     {isAdmin ? "OPS" : "FLEET"}
                   </span>
                 </h1>
-                <div className="flex items-center gap-1.5 text-[9px] sm:text-[10px] text-slate-400 font-bold uppercase tracking-[0.18em] mt-1">
-                  <FaShieldAlt className="text-emerald-500" />
-                  {isAdmin ? "Secure Admin Panel" : "Delivery Partner Portal"}
+                <div className="flex items-center gap-1.5 text-[9px] sm:text-[10px] text-slate-400 font-bold uppercase tracking-[0.16em] mt-1 truncate">
+                  <FaShieldAlt className="text-emerald-500 shrink-0" />
+                  <span className="truncate">
+                    {isAdmin ? "Secure Admin Panel" : "Delivery Partner Portal"}
+                  </span>
                 </div>
               </div>
             </Link>
@@ -262,14 +298,14 @@ function Navbar({ rightSlot = null }) {
         )}
 
         {/* Right Controls */}
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           {pwa && !pwa.isOnline && (
             <span
               title="Offline Mode"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider bg-amber-500/15 border border-amber-500/30 text-amber-300"
+              className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider bg-amber-500/15 border border-amber-500/30 text-amber-300"
             >
               <span className="h-1.5 w-1.5 rounded-full bg-amber-400"></span>
-              <span className="hidden sm:inline">Offline</span>
+              <span>Offline</span>
             </span>
           )}
 
@@ -278,11 +314,11 @@ function Navbar({ rightSlot = null }) {
               type="button"
               onClick={() => setCmdOpen(true)}
               aria-label="Quick Search"
-              className="inline-flex items-center gap-2 px-2.5 sm:px-3 py-2 rounded-2xl bg-slate-900/80 hover:bg-slate-800 border border-white/10 text-xs text-slate-300 cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 min-w-[38px] min-h-[38px] px-2.5 sm:px-3 py-2 rounded-xl sm:rounded-2xl bg-slate-900/80 hover:bg-slate-800 border border-white/10 text-xs text-slate-300 cursor-pointer"
             >
-              <FiSearch size={14} className="text-violet-400" />
-              <span className="hidden sm:inline">Quick Search</span>
-              <kbd className="hidden md:inline px-1.5 py-0.5 rounded bg-slate-950 text-[10px] font-mono text-slate-400">
+              <FiSearch size={15} className="text-violet-400" />
+              <span className="hidden md:inline">Quick Search</span>
+              <kbd className="hidden lg:inline px-1.5 py-0.5 rounded bg-slate-950 text-[10px] font-mono text-slate-400">
                 Ctrl+K
               </kbd>
             </button>
@@ -295,14 +331,15 @@ function Navbar({ rightSlot = null }) {
             onClick={() => setIsDaylight((prev) => !prev)}
             title={isDaylight ? "Switch to Dark Mode" : "Switch to Daylight Mode"}
             aria-label="Toggle color theme"
-            className="p-2.5 rounded-2xl bg-slate-900/80 hover:bg-slate-800 border border-white/10 text-amber-300 cursor-pointer"
+            className="min-w-[38px] min-h-[38px] flex items-center justify-center p-2 sm:p-2.5 rounded-xl sm:rounded-2xl bg-slate-900/80 hover:bg-slate-800 border border-white/10 text-amber-300 cursor-pointer"
           >
             {isDaylight ? <FiMoon size={16} /> : <FiSun size={16} />}
           </button>
 
-          <InstallAppButton variant="navbar" />
-
-          {rightSlot}
+          <div className="hidden md:flex items-center gap-2.5">
+            <InstallAppButton variant="navbar" />
+            {rightSlot}
+          </div>
 
           {userInfo?.name && (
             <button
@@ -325,11 +362,23 @@ function Navbar({ rightSlot = null }) {
             </button>
           )}
 
+          {hasLeftSidebar && userInfo?.name && (
+            <button
+              type="button"
+              onClick={() => setProfileOpen(true)}
+              aria-label="Open profile"
+              title="Edit Profile & Password"
+              className="md:hidden w-[38px] h-[38px] rounded-xl bg-gradient-to-tr from-violet-600 to-indigo-600 flex items-center justify-center text-xs font-black text-white border border-white/15 cursor-pointer shrink-0"
+            >
+              {userInfo.name.charAt(0).toUpperCase()}
+            </button>
+          )}
+
           <button
             type="button"
             onClick={handleLogout}
             title="Sign out"
-            className="hidden sm:inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold text-rose-300 bg-rose-500/10 border border-rose-500/20 hover:bg-rose-500/20 hover:text-white transition-all cursor-pointer"
+            className="hidden md:inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold text-rose-300 bg-rose-500/10 border border-rose-500/20 hover:bg-rose-500/20 hover:text-white transition-all cursor-pointer"
           >
             <FiLogOut size={15} />
             <span className="hidden xl:inline">Logout</span>
@@ -341,13 +390,29 @@ function Navbar({ rightSlot = null }) {
               type="button"
               aria-label="Toggle navigation menu"
               onClick={() => setMobileOpen((prev) => !prev)}
-              className="lg:hidden p-2.5 rounded-xl bg-slate-900 border border-white/10 text-slate-200 hover:text-white transition-colors"
+              className="lg:hidden min-w-[40px] min-h-[40px] flex items-center justify-center p-2 rounded-xl bg-slate-900 border border-white/10 text-slate-200 hover:text-white transition-colors cursor-pointer"
             >
               {mobileOpen ? <FiX size={20} /> : <FiMenu size={20} />}
             </button>
           )}
         </div>
       </div>
+
+      {/* Responsive Mobile Utility Sub-Bar for rightSlot (Audit Feed, System Active), Offline Badge & Install CTA */}
+      {(rightSlot || (pwa && !pwa.isOnline) || pwa?.showInstallButton) && (
+        <div className="md:hidden border-t border-white/5 bg-slate-950/60 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+          {rightSlot && <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">{rightSlot}</div>}
+          <div className="flex items-center gap-2 shrink-0 ml-auto">
+            {pwa && !pwa.isOnline && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider bg-amber-500/15 border border-amber-500/30 text-amber-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-400"></span>
+                Offline
+              </span>
+            )}
+            <InstallAppButton variant="navbar" />
+          </div>
+        </div>
+      )}
 
       {/* Fallback Mobile Dropdown Menu (outside Left Sidebar shells) */}
       {!hasLeftSidebar && mobileOpen && (
@@ -415,11 +480,11 @@ function Navbar({ rightSlot = null }) {
         </div>
       )}
       {/* Mobile Dropdown Menu end */}
-      <ProfileModal isOpen={profileOpen} onClose={() => setProfileOpen(false)} />
-      {hasAdminSidebar && (
-        <CommandPaletteModal isOpen={cmdOpen} onClose={() => setCmdOpen(false)} />
-      )}
     </nav>
+    <ProfileModal isOpen={profileOpen} onClose={() => setProfileOpen(false)} />
+    {hasAdminSidebar && (
+      <CommandPaletteModal isOpen={cmdOpen} onClose={() => setCmdOpen(false)} />
+    )}
     <BroadcastBanner />
     </>
   );

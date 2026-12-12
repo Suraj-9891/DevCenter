@@ -69,6 +69,16 @@ const ShiftAuditPage = lazy(() => import("./pages/ShiftAuditPage"));
 const MembershipsPage = lazy(() => import("./pages/MembershipsPage"));
 const VaultAuditsPage = lazy(() => import("./pages/VaultAuditsPage"));
 const RiderAdjustmentsPage = lazy(() => import("./pages/RiderAdjustmentsPage"));
+const InteractionsPage = lazy(() => import("./pages/InteractionsPage"));
+const ContractsPage = lazy(() => import("./pages/ContractsPage"));
+const PackagingProfilesPage = lazy(() => import("./pages/PackagingProfilesPage"));
+const PpeIssuePage = lazy(() => import("./pages/PpeIssuePage"));
+const SpoilageClaimsPage = lazy(() => import("./pages/SpoilageClaimsPage"));
+const HygieneAuditsPage = lazy(() => import("./pages/HygieneAuditsPage"));
+const QuotasPage = lazy(() => import("./pages/QuotasPage"));
+const HolidaysPage = lazy(() => import("./pages/HolidaysPage"));
+const TrainingPage = lazy(() => import("./pages/TrainingPage"));
+const AdminPnlPage = lazy(() => import("./pages/AdminPnlPage"));
 const DeliveryRoutePage = lazy(() => import("./pages/DeliveryRoutePage"));
 const DeliveryGearPage = lazy(() => import("./pages/DeliveryGearPage"));
 const DeliveryPerformancePage = lazy(() => import("./pages/DeliveryPerformancePage"));
@@ -682,6 +692,116 @@ function App() {
                 <ProtectedRoute role="admin">
                   <AdminShell>
                     <RiderAdjustmentsPage />
+                  </AdminShell>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/admin/interactions"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminShell>
+                    <InteractionsPage />
+                  </AdminShell>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/admin/contracts"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminShell>
+                    <ContractsPage />
+                  </AdminShell>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/admin/packaging-profiles"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminShell>
+                    <PackagingProfilesPage />
+                  </AdminShell>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/admin/ppe-issue"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminShell>
+                    <PpeIssuePage />
+                  </AdminShell>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/admin/spoilage-claims"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminShell>
+                    <SpoilageClaimsPage />
+                  </AdminShell>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/admin/hygiene-audits"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminShell>
+                    <HygieneAuditsPage />
+                  </AdminShell>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/admin/quotas"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminShell>
+                    <QuotasPage />
+                  </AdminShell>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/admin/holidays"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminShell>
+                    <HolidaysPage />
+                  </AdminShell>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/admin/training"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminShell>
+                    <TrainingPage />
+                  </AdminShell>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/admin/pnl"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminShell>
+                    <AdminPnlPage />
                   </AdminShell>
                 </ProtectedRoute>
               }

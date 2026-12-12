@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { logout } from "../redux/authSlice";
@@ -76,6 +76,8 @@ const ADMIN_GROUPS = [
       { to: "/admin/adr", label: "ADR Desk", icon: FiAlertOctagon },
       { to: "/admin/shift-audit", label: "Shift Audit", icon: FiCheckSquare },
       { to: "/admin/zone-sla", label: "Zone SLA", icon: FiMapPin },
+      { to: "/admin/holidays", label: "Holidays & Surge", icon: FiCalendar },
+      { to: "/admin/hygiene-audits", label: "Hygiene Audits", icon: FiCheckSquare },
     ],
   },
   {
@@ -86,6 +88,7 @@ const ADMIN_GROUPS = [
       { to: "/admin/rentals", label: "Medical Rentals", icon: FiActivity },
       { to: "/admin/assets", label: "Thermal Assets", icon: FiArchive },
       { to: "/admin/cooling-prep", label: "Cooling Prep", icon: FiThermometer },
+      { to: "/admin/packaging-profiles", label: "Box Pack-Out", icon: FiBox },
       { to: "/admin/cold-storage", label: "Cold Storage", icon: FiThermometer },
       { to: "/admin/power-log", label: "Power & DG Log", icon: FiZap },
       { to: "/admin/recalls", label: "Batch Recalls", icon: FiAlertOctagon },
@@ -104,18 +107,25 @@ const ADMIN_GROUPS = [
     title: "Finance & Fleet",
     items: [
       { to: "/admin/b2b", label: "B2B Credit", icon: FiBriefcase },
+      { to: "/admin/contracts", label: "Rate Contracts", icon: FiBriefcase },
       { to: "/admin/vendor-bills", label: "Vendor Bills", icon: FiFileText },
       { to: "/admin/statements", label: "Tax Statements", icon: FiFileText },
       { to: "/admin/settlements", label: "Settlements", icon: FiDollarSign },
       { to: "/admin/rider-adjustments", label: "Rider Adjustments", icon: FiDollarSign },
+      { to: "/admin/pnl", label: "Net P&L Margin", icon: FiBarChart2 },
+      { to: "/admin/spoilage-claims", label: "Spoilage Claims", icon: FiAlertOctagon },
       { to: "/admin/reports", label: "Reports", icon: FiBarChart2 },
       { to: "/admin/users", label: "Fleet & Users", icon: FiTruck },
+      { to: "/admin/ppe-issue", label: "PPE & Uniforms", icon: FaShieldAlt },
       { to: "/admin/credentials", label: "Staff Licenses", icon: FiAward },
+      { to: "/admin/training", label: "SOP Training", icon: FiAward },
       { to: "/admin/leaves", label: "Rider Leaves", icon: FiCalendar },
       { to: "/admin/vehicles", label: "Vehicles", icon: FiTool },
       { to: "/admin/rx-vault", label: "Rx Vault", icon: FiFileText },
+      { to: "/admin/interactions", label: "Drug Interactions", icon: FiAlertOctagon },
       { to: "/admin/doctors", label: "Doctor Directory", icon: FiUserCheck },
       { to: "/admin/controlled-log", label: "Controlled Drugs", icon: FiLock },
+      { to: "/admin/quotas", label: "Clinic Quotas", icon: FiLock },
       { to: "/admin/key-custody", label: "Key Custody", icon: FiKey },
       { to: "/admin/vault-audits", label: "Vault Audits", icon: FiLock },
       { to: "/admin/calibrations", label: "Calibrations", icon: FiSliders },
@@ -365,9 +375,18 @@ function Sidebar() {
   const [profileOpen, setProfileOpen] = useState(false);
 
   const mobileOpen = sidebarCtx?.mobileOpen ?? false;
-  const closeMobile = sidebarCtx?.closeMobile ?? (() => {});
+  const closeMobile = sidebarCtx?.closeMobile;
   const collapsed = sidebarCtx?.collapsed ?? false;
   const toggleCollapsed = sidebarCtx?.toggleCollapsed ?? (() => {});
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onEsc = (e) => {
+      if (e.key === "Escape" && closeMobile) closeMobile();
+    };
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [mobileOpen, closeMobile]);
 
   return (
     <>

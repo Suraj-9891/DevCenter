@@ -14,6 +14,8 @@ function DeliveryGearPage() {
   const [creds, setCreds] = useState({ profile: null, certificates: [] });
   const [loading, setLoading] = useState(true);
   const [nowTs] = useState(() => Date.now());
+  const [assetConditions, setAssetConditions] = useState({});
+  const [returningAssetId, setReturningAssetId] = useState("");
 
   const loadGear = useCallback(() => {
     Promise.all([
@@ -70,6 +72,33 @@ function DeliveryGearPage() {
       loadGear();
     } catch (err) {
       console.error(err);
+    }
+  };
+
+  const handleReturnAsset = async (asset) => {
+    const condition = assetConditions[asset._id] || asset.condition || "Good";
+    setReturningAssetId(asset._id);
+    try {
+      await API.put(`/assets/${asset._id}/rider-return`, { condition });
+      Swal.fire({
+        icon: "success",
+        title: `${asset.assetTag} Returned to Hub`,
+        timer: 1300,
+        showConfirmButton: false,
+        background: "#0f172a",
+        color: "#fff",
+      });
+      loadGear();
+    } catch (err) {
+      Swal.fire({
+        icon: "error",
+        title: "Return Failed",
+        text: err.response?.data?.message || "Could not return thermal asset",
+        background: "#0f172a",
+        color: "#fff",
+      });
+    } finally {
+      setReturningAssetId("");
     }
   };
 
@@ -142,16 +171,41 @@ function DeliveryGearPage() {
                   {assets.map((a) => (
                     <div
                       key={a._id}
-                      className="p-4 rounded-2xl bg-slate-900/60 border border-cyan-500/25 flex items-center justify-between"
+                      className="p-4 rounded-2xl bg-slate-900/60 border border-cyan-500/25 space-y-3"
                     >
-                      <div>
-                        <p className="font-mono text-sm font-black text-cyan-300">{a.assetTag}</p>
-                        <p className="text-xs text-white font-bold">{a.assetType}</p>
-                        <p className="text-[11px] text-slate-400">Condition: {a.condition}</p>
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <p className="font-mono text-sm font-black text-cyan-300">{a.assetTag}</p>
+                          <p className="text-xs text-white font-bold">{a.assetType}</p>
+                          <p className="text-[11px] text-slate-400">Condition: {a.condition}</p>
+                        </div>
+                        <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300">
+                          Held by Rider
+                        </span>
                       </div>
-                      <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300">
-                        Held by Rider
-                      </span>
+
+                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/10">
+                        <select
+                          aria-label={`Condition for ${a.assetTag}`}
+                          value={assetConditions[a._id] || a.condition || "Good"}
+                          onChange={(e) =>
+                            setAssetConditions((prev) => ({ ...prev, [a._id]: e.target.value }))
+                          }
+                          className="flex-1 min-w-[130px] px-3 py-2 rounded-xl bg-slate-950 border border-white/10 text-xs text-white"
+                        >
+                          <option value="Good">Good Condition</option>
+                          <option value="Needs Cleaning">Needs Cleaning</option>
+                          <option value="Damaged">Damaged</option>
+                        </select>
+                        <button
+                          type="button"
+                          disabled={returningAssetId === a._id}
+                          onClick={() => handleReturnAsset(a)}
+                          className="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-slate-950 text-xs font-black cursor-pointer"
+                        >
+                          {returningAssetId === a._id ? "Returning..." : "Return to Hub"}
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>

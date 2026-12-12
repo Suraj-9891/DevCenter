@@ -56,6 +56,15 @@ const vendorBillRoutes = require("./routes/vendorBillRoutes");
 const membershipRoutes = require("./routes/membershipRoutes");
 const vaultAuditRoutes = require("./routes/vaultAuditRoutes");
 const riderAdjustmentRoutes = require("./routes/riderAdjustmentRoutes");
+const interactionRoutes = require("./routes/interactionRoutes");
+const contractRoutes = require("./routes/contractRoutes");
+const packagingRoutes = require("./routes/packagingRoutes");
+const ppeIssueRoutes = require("./routes/ppeIssueRoutes");
+const spoilageRoutes = require("./routes/spoilageRoutes");
+const hygieneAuditRoutes = require("./routes/hygieneAuditRoutes");
+const quotaRoutes = require("./routes/quotaRoutes");
+const holidayRoutes = require("./routes/holidayRoutes");
+const trainingRoutes = require("./routes/trainingRoutes");
 const { subscribeEvents } = require("./utils/eventBus");
 const { createRateLimiter, securityHeaders } = require("./middlewares/rateLimiter");
 
@@ -168,6 +177,15 @@ app.use("/api/vendor-bills", vendorBillRoutes);
 app.use("/api/memberships", membershipRoutes);
 app.use("/api/vault-audits", vaultAuditRoutes);
 app.use("/api/rider-adjustments", riderAdjustmentRoutes);
+app.use("/api/interactions", interactionRoutes);
+app.use("/api/contracts", contractRoutes);
+app.use("/api/packaging-profiles", packagingRoutes);
+app.use("/api/ppe-issues", ppeIssueRoutes);
+app.use("/api/spoilage-claims", spoilageRoutes);
+app.use("/api/hygiene-audits", hygieneAuditRoutes);
+app.use("/api/quotas", quotaRoutes);
+app.use("/api/holidays", holidayRoutes);
+app.use("/api/training", trainingRoutes);
 
 // Production static client serving (when built dist exists)
 const clientDistPath = path.resolve(__dirname, "../client-new/dist");

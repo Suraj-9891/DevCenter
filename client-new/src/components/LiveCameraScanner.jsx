@@ -4,6 +4,7 @@ import {
   FiAlertTriangle,
   FiCamera,
   FiCheckCircle,
+  FiMonitor,
   FiPause,
   FiPlay,
   FiRefreshCw,
@@ -76,10 +77,41 @@ function classifyCameraError(err) {
   };
 }
 
+function drawCoverFrame(srcVideo, destCanvas, mirrored = false) {
+  if (!srcVideo || !destCanvas) return;
+  const vw = srcVideo.videoWidth;
+  const vh = srcVideo.videoHeight;
+  if (!vw || !vh) return;
+
+  const dw = destCanvas.clientWidth || 360;
+  const dh = destCanvas.clientHeight || 300;
+  if (destCanvas.width !== dw || destCanvas.height !== dh) {
+    destCanvas.width = dw;
+    destCanvas.height = dh;
+  }
+
+  const ctx = destCanvas.getContext("2d");
+  if (!ctx) return;
+
+  const scale = Math.max(dw / vw, dh / vh);
+  const drawW = vw * scale;
+  const drawH = vh * scale;
+  const dx = (dw - drawW) / 2;
+  const dy = (dh - drawH) / 2;
+
+  ctx.save();
+  if (mirrored) {
+    ctx.translate(dw, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.drawImage(srcVideo, dx, dy, drawW, drawH);
+  ctx.restore();
+}
+
 /**
- * Reusable mobile-first live camera barcode & QR scanner with
- * stable MediaStream lifecycle, torch control, lens switching,
- * duplicate scan suppression, photo decoding, and manual search.
+ * Cross-device mobile-first live camera barcode & QR scanner with
+ * dual-engine GPU <video> + automatic/toggleable live <canvas> mirror fallback,
+ * multi-lens deviceId switching, torch control, and lifecycle cleanup.
  */
 function LiveCameraScanner({
   active = true,
@@ -94,6 +126,7 @@ function LiveCameraScanner({
 }) {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
+  const mirrorCanvasRef = useRef(null);
   const streamRef = useRef(null);
   const trackRef = useRef(null);
   const detectorRef = useRef(null);
@@ -101,15 +134,20 @@ function LiveCameraScanner({
   const lastScanRef = useRef({ value: "", ts: 0 });
   const timerRef = useRef(null);
   const rafRef = useRef(null);
+  const frameTickRef = useRef(0);
+  const videoPaintSeenRef = useRef(false);
 
   const [facingMode, setFacingMode] = useState("environment");
+  const [cameras, setCameras] = useState([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState("");
   const [sessionNonce, setSessionNonce] = useState(0);
   const [cameraStatus, setCameraStatus] = useState(active ? "initializing" : "idle");
   const [permissionStatus, setPermissionStatus] = useState("prompt");
   const [cameraError, setCameraError] = useState(null);
   const [torchSupported, setTorchSupported] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
-  const [hasMultipleCameras, setHasMultipleCameras] = useState(false);
+  const [previewMode, setPreviewMode] = useState("auto"); // "auto" | "mirror"
+  const [autoMirrorEngaged, setAutoMirrorEngaged] = useState(false);
   const [detectedFlash, setDetectedFlash] = useState("");
   const [manualCode, setManualCode] = useState("");
 
@@ -134,7 +172,7 @@ function LiveCameraScanner({
         try {
           t.stop();
         } catch {
-          // ignore track stop cleanup errors
+          // ignore cleanup stop errors
         }
       });
       streamRef.current = null;
@@ -173,7 +211,7 @@ function LiveCameraScanner({
     }
   }, []);
 
-  // Query Permission API passively when available
+  // Query browser camera permission passively
   useEffect(() => {
     let alive = true;
     if (typeof navigator !== "undefined" && navigator.permissions?.query) {
@@ -193,7 +231,7 @@ function LiveCameraScanner({
     };
   }, []);
 
-  // Pause & resume cleanly when tab/app goes background on mobile
+  // Pause & resume cleanly when mobile browser moves background/foreground
   useEffect(() => {
     const handleVisibility = () => {
       if (!active) return;
@@ -210,18 +248,23 @@ function LiveCameraScanner({
     return () => document.removeEventListener("visibilitychange", handleVisibility);
   }, [active, releaseMediaResources]);
 
-  // Primary MediaStream + Throttled Barcode/QR Decode Effect
+  const showMirrorLayer = previewMode === "mirror" || autoMirrorEngaged;
+  const mirrorLayerRef = useRef(showMirrorLayer);
+  useEffect(() => {
+    mirrorLayerRef.current = showMirrorLayer;
+  }, [showMirrorLayer]);
+
+  // Primary MediaStream + Throttled Barcode/QR Decode + Watchdog Effect
   useEffect(() => {
     if (!active) {
       releaseMediaResources();
       return;
     }
-
-    if (!cameraApiSupported) {
-      return;
-    }
+    if (!cameraApiSupported) return;
 
     let cancelled = false;
+    let watchdogTimer = null;
+    videoPaintSeenRef.current = false;
 
     const getBarcodeDetector = async () => {
       if (detectorRef.current) return detectorRef.current;
@@ -240,32 +283,47 @@ function LiveCameraScanner({
       }
     };
 
-    const startCameraStream = async () => {
-      releaseMediaResources();
+    const acquireStream = async () => {
+      const constraintPlans = selectedDeviceId
+        ? [
+            { video: { deviceId: { exact: selectedDeviceId } }, audio: false },
+            { video: { facingMode: { ideal: facingMode } }, audio: false },
+            { video: true, audio: false },
+          ]
+        : [
+            {
+              video: {
+                facingMode: { ideal: facingMode },
+                width: { ideal: 1280 },
+                height: { ideal: 720 },
+              },
+              audio: false,
+            },
+            { video: { facingMode: { ideal: facingMode } }, audio: false },
+            { video: true, audio: false },
+          ];
 
-      let stream = null;
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: { ideal: facingMode },
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-          },
-          audio: false,
-        });
-      } catch (primaryErr) {
-        if (
-          primaryErr?.name === "OverconstrainedError" ||
-          primaryErr?.name === "ConstraintNotSatisfiedError"
-        ) {
-          stream = await navigator.mediaDevices.getUserMedia({
-            video: true,
-            audio: false,
-          });
-        } else {
-          throw primaryErr;
+      let lastErr = null;
+      for (const constraints of constraintPlans) {
+        try {
+          return await navigator.mediaDevices.getUserMedia(constraints);
+        } catch (err) {
+          lastErr = err;
+          if (
+            err?.name === "NotAllowedError" ||
+            err?.name === "PermissionDeniedError" ||
+            err?.name === "SecurityError"
+          ) {
+            throw err;
+          }
         }
       }
+      throw lastErr || new Error("Camera stream failed");
+    };
+
+    const startCameraStream = async () => {
+      releaseMediaResources();
+      const stream = await acquireStream();
 
       if (cancelled) {
         stream.getTracks().forEach((t) => t.stop());
@@ -301,8 +359,13 @@ function LiveCameraScanner({
           .enumerateDevices()
           .then((devices) => {
             if (cancelled) return;
-            const cams = devices.filter((d) => d.kind === "videoinput");
-            setHasMultipleCameras(cams.length > 1);
+            const cams = devices
+              .filter((d) => d.kind === "videoinput")
+              .map((d, idx) => ({
+                deviceId: d.deviceId,
+                label: d.label || `Camera ${idx + 1}`,
+              }));
+            setCameras(cams);
           })
           .catch(() => {});
       }
@@ -312,9 +375,21 @@ function LiveCameraScanner({
 
       videoEl.setAttribute("playsinline", "true");
       videoEl.setAttribute("webkit-playsinline", "true");
+      videoEl.setAttribute("autoplay", "true");
       videoEl.muted = true;
       videoEl.autoplay = true;
       videoEl.srcObject = stream;
+
+      if (typeof videoEl.requestVideoFrameCallback === "function") {
+        const markPainted = () => {
+          videoPaintSeenRef.current = true;
+        };
+        try {
+          videoEl.requestVideoFrameCallback(markPainted);
+        } catch {
+          // ignore unsupported rVFC
+        }
+      }
 
       const waitForPlayableVideo = () =>
         new Promise((resolve) => {
@@ -328,7 +403,7 @@ function LiveCameraScanner({
             try {
               await videoEl.play();
             } catch {
-              // ignore autoplay race on muted stream
+              // ignore autoplay block if muted frames still arrive
             }
             finish();
           };
@@ -336,16 +411,32 @@ function LiveCameraScanner({
             handleReady();
           } else {
             videoEl.onloadedmetadata = handleReady;
-            setTimeout(handleReady, 900);
+            videoEl.onloadeddata = handleReady;
+            setTimeout(handleReady, 850);
           }
         });
 
       await waitForPlayableVideo();
       if (cancelled) return;
 
+      setAutoMirrorEngaged(false);
       setPermissionStatus("granted");
       setCameraError(null);
       setCameraStatus("active");
+
+      const initialVideoTime = videoEl.currentTime || 0;
+      watchdogTimer = setTimeout(() => {
+        if (cancelled) return;
+        const vid = videoRef.current;
+        if (
+          vid &&
+          vid.readyState >= 2 &&
+          vid.videoWidth > 0 &&
+          (vid.paused || (!videoPaintSeenRef.current && vid.currentTime <= initialVideoTime))
+        ) {
+          setAutoMirrorEngaged(true);
+        }
+      }, 1250);
 
       const detector = await getBarcodeDetector();
 
@@ -355,6 +446,13 @@ function LiveCameraScanner({
         const canvas = canvasRef.current;
 
         if (vid && canvas && vid.readyState >= 2 && vid.videoWidth > 0 && vid.videoHeight > 0) {
+          frameTickRef.current += 1;
+
+          // Keep live visible mirror canvas synced whenever Mirror/Compat mode is active
+          if (mirrorLayerRef.current && mirrorCanvasRef.current) {
+            drawCoverFrame(vid, mirrorCanvasRef.current, facingMode === "user");
+          }
+
           canvas.width = vid.videoWidth;
           canvas.height = vid.videoHeight;
           const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -368,7 +466,7 @@ function LiveCameraScanner({
                   emitScanResult(codes[0].rawValue);
                 }
               } catch {
-                // ignore frame-level detector failure & fallback to jsQR
+                // fallback to jsQR below
               }
             }
 
@@ -376,13 +474,14 @@ function LiveCameraScanner({
               try {
                 const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
                 const decoded = jsQR(imgData.data, imgData.width, imgData.height, {
-                  inversionAttempts: "dontInvert",
+                  inversionAttempts:
+                    frameTickRef.current % 3 === 0 ? "attemptBoth" : "dontInvert",
                 });
                 if (decoded?.data) {
                   emitScanResult(decoded.data);
                 }
               } catch {
-                // ignore frame read errors
+                // ignore frame read error
               }
             }
           }
@@ -391,7 +490,7 @@ function LiveCameraScanner({
         if (!cancelled) {
           timerRef.current = setTimeout(() => {
             rafRef.current = requestAnimationFrame(decodeNextFrame);
-          }, 120);
+          }, 95);
         }
       };
 
@@ -409,9 +508,18 @@ function LiveCameraScanner({
 
     return () => {
       cancelled = true;
+      if (watchdogTimer) clearTimeout(watchdogTimer);
       releaseMediaResources();
     };
-  }, [active, cameraApiSupported, facingMode, sessionNonce, emitScanResult, releaseMediaResources]);
+  }, [
+    active,
+    cameraApiSupported,
+    facingMode,
+    selectedDeviceId,
+    sessionNonce,
+    emitScanResult,
+    releaseMediaResources,
+  ]);
 
   const handleToggleTorch = async () => {
     const track = trackRef.current;
@@ -428,12 +536,23 @@ function LiveCameraScanner({
   const handleSwitchCamera = () => {
     setCameraError(null);
     setCameraStatus("initializing");
-    setFacingMode((prev) => (prev === "environment" ? "user" : "environment"));
+    if (cameras.length > 1) {
+      const currentIdx = cameras.findIndex((c) => c.deviceId === selectedDeviceId);
+      const nextIdx = currentIdx >= 0 ? (currentIdx + 1) % cameras.length : 1 % cameras.length;
+      setSelectedDeviceId(cameras[nextIdx].deviceId);
+    } else {
+      setSelectedDeviceId("");
+      setFacingMode((prev) => (prev === "environment" ? "user" : "environment"));
+    }
   };
 
   const handleRetryCamera = () => {
     setCameraError(null);
+    setAutoMirrorEngaged(false);
     setCameraStatus("initializing");
+    if (videoRef.current) {
+      videoRef.current.play().catch(() => {});
+    }
     setSessionNonce((n) => n + 1);
   };
 
@@ -471,12 +590,14 @@ function LiveCameraScanner({
               return;
             }
           } catch {
-            // fallback to jsQR below
+            // fallback to jsQR
           }
         }
 
         const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const decoded = jsQR(imgData.data, imgData.width, imgData.height);
+        const decoded = jsQR(imgData.data, imgData.width, imgData.height, {
+          inversionAttempts: "attemptBoth",
+        });
         if (decoded?.data) {
           emitScanResult(decoded.data);
         } else {
@@ -503,9 +624,15 @@ function LiveCameraScanner({
   const isStreamStage =
     effectiveStatus === "active" || effectiveStatus === "initializing";
 
+  const activeLensLabel = selectedDeviceId
+    ? cameras.find((c) => c.deviceId === selectedDeviceId)?.label || "Camera Lens"
+    : facingMode === "environment"
+    ? "Rear Camera Active"
+    : "Front Camera Active";
+
   const statusMeta = {
     active: {
-      label: facingMode === "environment" ? "Rear Camera Active" : "Front Camera Active",
+      label: activeLensLabel,
       dot: "bg-emerald-400 animate-pulse",
       pill: "bg-emerald-500/20 border-emerald-500/40 text-emerald-200",
     },
@@ -544,27 +671,28 @@ function LiveCameraScanner({
           className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border font-bold ${statusMeta.pill}`}
         >
           <span className={`w-2 h-2 rounded-full ${statusMeta.dot}`} />
-          {statusMeta.label}
+          <span className="truncate max-w-[175px]">{statusMeta.label}</span>
         </span>
 
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 border border-white/10 text-slate-400 font-semibold">
-          <FiShield size={11} className={permissionStatus === "granted" ? "text-emerald-400" : "text-amber-400"} />
+          <FiShield
+            size={11}
+            className={permissionStatus === "granted" ? "text-emerald-400" : "text-amber-400"}
+          />
           Permission:{" "}
           <span className="text-slate-200 capitalize">{permissionStatus}</span>
         </span>
       </div>
 
-      {/* Live Video Viewport (always explicitly sized; video stays mounted while streaming/initializing) */}
+      {/* Explicit-Height Live Viewfinder (no backdrop-blur over GPU video texture) */}
       <div
         className={`relative w-full ${
-          compact
-            ? "aspect-[4/3] sm:aspect-video min-h-[240px]"
-            : "aspect-[3/4] sm:aspect-video min-h-[280px] max-h-[60dvh]"
+          compact ? "h-[260px] sm:h-[300px]" : "h-[300px] sm:h-[360px]"
         } rounded-2xl overflow-hidden bg-black border ${
           detectedFlash
             ? "border-emerald-400 ring-2 ring-emerald-400/50"
             : "border-white/15"
-        } shadow-2xl transition-all`}
+        } shadow-2xl transition-colors`}
       >
         <video
           ref={videoRef}
@@ -572,25 +700,35 @@ function LiveCameraScanner({
           playsInline
           muted
           disablePictureInPicture
-          className={
-            isStreamStage
-              ? "block w-full h-full object-cover bg-black"
-              : "hidden"
-          }
+          className="relative z-[1] block w-full h-full object-cover bg-black"
           style={{
-            transform: facingMode === "user" ? "scaleX(-1)" : "none",
+            opacity: isStreamStage ? 1 : 0,
+            transform:
+              facingMode === "user" && !selectedDeviceId
+                ? "scaleX(-1) translateZ(0)"
+                : "translateZ(0)",
           }}
         />
+
+        {/* Dual-Engine Live Canvas Frame Mirror (guarantees visible preview even if mobile GPU hides <video>) */}
+        <canvas
+          ref={mirrorCanvasRef}
+          aria-label="Live camera frame fallback mirror"
+          className={`absolute inset-0 z-[2] w-full h-full object-cover pointer-events-none ${
+            isStreamStage && showMirrorLayer ? "opacity-100" : "opacity-0"
+          }`}
+        />
+
         <canvas ref={canvasRef} className="hidden" />
 
         {/* Active Scanning Reticle & Animated Laser */}
         {effectiveStatus === "active" && (
-          <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-between p-4 sm:p-6">
-            <div className="px-3 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-[11px] font-bold text-slate-100 text-center">
+          <div className="absolute inset-0 z-[3] pointer-events-none flex flex-col items-center justify-between p-4 sm:p-5">
+            <div className="px-3 py-1 rounded-full bg-black/80 border border-white/15 text-[11px] font-bold text-slate-100 text-center">
               {instructionText}
             </div>
 
-            <div className="relative w-[76%] max-w-[270px] aspect-square sm:aspect-[5/3]">
+            <div className="relative w-[74%] max-w-[250px] h-[150px] sm:h-[175px]">
               <span
                 className={`absolute top-0 left-0 w-7 h-7 border-t-4 border-l-4 rounded-tl-xl transition-colors ${
                   detectedFlash ? "border-emerald-400" : "border-amber-400"
@@ -622,12 +760,13 @@ function LiveCameraScanner({
             </div>
 
             {detectedFlash ? (
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/90 text-slate-950 text-xs font-black shadow-lg">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500 text-slate-950 text-xs font-black shadow-lg">
                 <FiCheckCircle size={13} /> Scanned: {detectedFlash}
               </div>
             ) : (
-              <div className="text-[10px] font-bold uppercase tracking-widest text-slate-300/80 bg-black/50 px-2.5 py-0.5 rounded-full">
-                Auto-Detect: QR • EAN-13 • Code-128
+              <div className="text-[10px] font-bold uppercase tracking-widest text-slate-200 bg-black/75 px-2.5 py-0.5 rounded-full">
+                {showMirrorLayer ? "Compat Live View • " : ""}
+                QR • EAN-13 • Code-128
               </div>
             )}
           </div>
@@ -635,7 +774,7 @@ function LiveCameraScanner({
 
         {/* Initializing Spinner Overlay */}
         {effectiveStatus === "initializing" && (
-          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center gap-3">
+          <div className="absolute inset-0 z-[4] bg-slate-950/90 flex flex-col items-center justify-center p-6 text-center gap-3">
             <div className="w-11 h-11 rounded-full border-2 border-amber-400/20 border-t-amber-400 animate-spin" />
             <p className="text-sm font-bold text-white">Opening device camera...</p>
             <p className="text-xs text-slate-400 max-w-xs">
@@ -646,7 +785,7 @@ function LiveCameraScanner({
 
         {/* Paused Overlay */}
         {effectiveStatus === "paused" && (
-          <div className="absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center p-6 text-center gap-3">
+          <div className="absolute inset-0 z-[4] bg-slate-950/95 flex flex-col items-center justify-center p-6 text-center gap-3">
             <FiCamera size={32} className="text-slate-400" />
             <p className="text-sm font-bold text-slate-200">Camera Preview Paused</p>
             <button
@@ -661,7 +800,7 @@ function LiveCameraScanner({
 
         {/* Standby Overlay */}
         {effectiveStatus === "idle" && (
-          <div className="absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center p-6 text-center gap-2">
+          <div className="absolute inset-0 z-[4] bg-slate-950/95 flex flex-col items-center justify-center p-6 text-center gap-2">
             <FiCamera size={34} className="text-violet-400" />
             <p className="text-sm font-bold text-slate-200">Scanner Ready</p>
             <p className="text-xs text-slate-400">
@@ -672,7 +811,7 @@ function LiveCameraScanner({
 
         {/* Error / Unsupported Overlay */}
         {(effectiveStatus === "error" || effectiveStatus === "unsupported") && (
-          <div className="absolute inset-0 bg-slate-950/95 flex flex-col items-center justify-center p-5 text-center gap-3">
+          <div className="absolute inset-0 z-[4] bg-slate-950/95 flex flex-col items-center justify-center p-5 text-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400">
               <FiAlertTriangle size={22} />
             </div>
@@ -703,13 +842,13 @@ function LiveCameraScanner({
         )}
       </div>
 
-      {/* Camera Hardware Controls */}
+      {/* Camera Hardware & Viewfinder Mode Controls */}
       {showControls && active && cameraApiSupported && (
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={handlePauseResume}
-            className="flex-1 min-w-[110px] inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 text-slate-200 text-xs font-bold cursor-pointer"
+            className="flex-1 min-w-[100px] inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 text-slate-200 text-xs font-bold cursor-pointer"
           >
             {effectiveStatus === "paused" || effectiveStatus === "error" ? (
               <>
@@ -731,16 +870,34 @@ function LiveCameraScanner({
             <FiRefreshCw size={13} /> Restart
           </button>
 
-          {(hasMultipleCameras || facingMode === "user") && (
+          {(cameras.length > 1 || facingMode === "user") && (
             <button
               type="button"
               onClick={handleSwitchCamera}
               className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-indigo-200 text-xs font-bold cursor-pointer"
             >
               <FiCamera size={13} />
-              {facingMode === "environment" ? "Front Cam" : "Rear Cam"}
+              {cameras.length > 2
+                ? "Switch Lens"
+                : facingMode === "environment"
+                ? "Front Cam"
+                : "Rear Cam"}
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => setPreviewMode((m) => (m === "auto" ? "mirror" : "auto"))}
+            title="Switch to Compat Canvas mirror if preview looks black on your phone"
+            className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border text-xs font-bold cursor-pointer transition ${
+              showMirrorLayer
+                ? "bg-cyan-500/20 border-cyan-400/50 text-cyan-200"
+                : "bg-slate-900 hover:bg-slate-800 border-white/10 text-slate-300"
+            }`}
+          >
+            <FiMonitor size={13} />
+            {showMirrorLayer ? "Compat View" : "HD View"}
+          </button>
 
           {torchSupported && (
             <button

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../services/api";
 import { useLiveEvents } from "../hooks/useLiveEvents";
@@ -8,6 +8,7 @@ function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const containerRef = useRef(null);
   const navigate = useNavigate();
 
   const loadNotifications = useCallback(async () => {
@@ -38,6 +39,26 @@ function NotificationBell() {
     loadNotifications();
   }, true);
 
+  useEffect(() => {
+    if (!open) return;
+    const handleOutside = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
+    const handleEsc = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("touchstart", handleOutside);
+    window.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+      window.removeEventListener("keydown", handleEsc);
+    };
+  }, [open]);
+
   const handleMarkAllRead = async () => {
     try {
       await API.put("/notifications/read-all");
@@ -49,12 +70,12 @@ function NotificationBell() {
   };
 
   return (
-    <div className="relative">
+    <div ref={containerRef} className="relative">
       <button
         type="button"
         aria-label="Notifications"
         onClick={() => setOpen((prev) => !prev)}
-        className="relative p-2.5 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-200 hover:text-white transition-colors cursor-pointer"
+        className="relative min-w-[38px] min-h-[38px] flex items-center justify-center p-2 sm:p-2.5 rounded-xl sm:rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-200 hover:text-white transition-colors cursor-pointer"
       >
         <FiBell size={16} />
         {unreadCount > 0 && (
@@ -65,7 +86,11 @@ function NotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-80 max-w-[90vw] rounded-3xl bg-[#0b1120] border border-white/15 shadow-2xl overflow-hidden z-[240]">
+        <div
+          role="dialog"
+          aria-label="Notifications panel"
+          className="fixed inset-x-3 top-16 sm:inset-x-auto sm:absolute sm:right-0 sm:top-full sm:mt-2 sm:w-80 rounded-3xl bg-[#0b1120] border border-white/15 shadow-2xl overflow-hidden z-[240]"
+        >
           <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
             <span className="text-xs font-black uppercase tracking-wider text-white">
               Notifications

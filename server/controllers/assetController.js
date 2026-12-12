@@ -94,3 +94,38 @@ exports.deleteAsset = async (req, res) => {
     res.status(500).json({ message: err.message });
   }
 };
+
+exports.returnAssetByRider = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid asset ID" });
+    }
+    const asset = await ThermalAsset.findById(req.params.id);
+    if (!asset) return res.status(404).json({ message: "Thermal asset not found" });
+
+    const holder = (asset.currentHolderName || "").trim().toLowerCase();
+    const riderName = (req.user?.name || "").trim().toLowerCase();
+    if (req.user?.role !== "admin" && holder && riderName && holder !== riderName) {
+      return res.status(403).json({ message: "You are not the recorded holder of this asset" });
+    }
+
+    const { condition, note } = req.body || {};
+    if (["Good", "Needs Cleaning", "Damaged"].includes(condition)) {
+      asset.condition = condition;
+    }
+    asset.status = "In Hub";
+    asset.currentHolderName = "";
+    asset.currentOrderId = "";
+    asset.history.unshift({
+      action: "Returned to Hub by Rider",
+      holder: req.user?.name || "Rider",
+      orderId: "",
+      note: (note || `Condition: ${asset.condition}`).toString().trim(),
+      timestamp: new Date(),
+    });
+    await asset.save();
+    res.json(asset);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};

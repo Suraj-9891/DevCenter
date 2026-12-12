@@ -12,11 +12,13 @@ import {
   FiCheckCircle,
   FiClock,
   FiExternalLink,
+  FiLayers,
   FiPackage,
   FiPlay,
   FiSquare,
   FiThermometer,
   FiTruck,
+  FiX,
 } from "react-icons/fi";
 
 const Toast = Swal.mixin({
@@ -38,6 +40,51 @@ function DeliveryScannerPage() {
   const [lookupError, setLookupError] = useState("");
   const [history, setHistory] = useState([]);
   const [pickingOrderId, setPickingOrderId] = useState("");
+  const [scanMode, setScanMode] = useState("lookup"); // "lookup" | "batch"
+  const [batchQueue, setBatchQueue] = useState([]);
+  const [batchDispatching, setBatchDispatching] = useState(false);
+  const [batchSummary, setBatchSummary] = useState(null);
+
+  const handleBatchScan = useCallback((rawCode) => {
+    const code = (rawCode || "").toString().trim();
+    if (!code) return;
+    setBatchQueue((prev) => {
+      if (prev.some((c) => c.toUpperCase() === code.toUpperCase())) {
+        Toast.fire({ icon: "info", title: `Already in batch: ${code}` });
+        return prev;
+      }
+      Toast.fire({ icon: "success", title: `Added ${code} to Hub Bag` });
+      return [code, ...prev];
+    });
+  }, []);
+
+  const handleDispatchBatch = async () => {
+    if (batchQueue.length === 0) return;
+    setBatchDispatching(true);
+    setBatchSummary(null);
+    try {
+      const { data } = await API.post("/delivery/pickup-scan-batch", {
+        codes: batchQueue,
+      });
+      setBatchSummary(data);
+      Toast.fire({
+        icon: data?.updatedCount > 0 ? "success" : "warning",
+        title: data?.message || "Batch processed",
+      });
+      if (data?.updatedCount > 0) {
+        setBatchQueue((prev) =>
+          prev.filter((c) => !data.updatedOrderIds?.includes(c))
+        );
+      }
+    } catch (err) {
+      Toast.fire({
+        icon: "error",
+        title: err.response?.data?.message || "Batch hub scan failed",
+      });
+    } finally {
+      setBatchDispatching(false);
+    }
+  };
 
   const lookupCode = useCallback(async (rawCode) => {
     const code = (rawCode || "").toString().trim();
@@ -150,6 +197,30 @@ function DeliveryScannerPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <div className="inline-flex rounded-2xl bg-slate-900 border border-white/10 p-1">
+              <button
+                type="button"
+                onClick={() => setScanMode("lookup")}
+                className={`px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer ${
+                  scanMode === "lookup"
+                    ? "bg-amber-500 text-slate-950"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                Single Lookup
+              </button>
+              <button
+                type="button"
+                onClick={() => setScanMode("batch")}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer ${
+                  scanMode === "batch"
+                    ? "bg-cyan-500 text-slate-950"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                <FiLayers size={13} /> Batch Bag Scan ({batchQueue.length})
+              </button>
+            </div>
             <button
               type="button"
               onClick={handleToggleCamera}
@@ -185,15 +256,95 @@ function DeliveryScannerPage() {
             <LiveCameraScanner
               key={sessionKey}
               active={scannerActive}
-              onScan={lookupCode}
-              placeholder="Search SKU, Batch No., Seal, or Order ID..."
-              instructionText="Scan medicine barcode or parcel QR code"
-              submitLabel="Search"
+              onScan={scanMode === "batch" ? handleBatchScan : lookupCode}
+              placeholder={
+                scanMode === "batch"
+                  ? "Scan or enter Order ID / Seal No. to queue..."
+                  : "Search SKU, Batch No., Seal, or Order ID..."
+              }
+              instructionText={
+                scanMode === "batch"
+                  ? "Batch Mode: Scan multiple Hub Bag parcels continuously"
+                  : "Scan medicine barcode or parcel QR code"
+              }
+              submitLabel={scanMode === "batch" ? "Queue" : "Search"}
             />
           </div>
 
-          {/* Scanned Result & Fallback Lookup Column */}
+          {/* Scanned Result & Batch Queue Column */}
           <div className="lg:col-span-6 space-y-5">
+            {scanMode === "batch" && (
+              <div className="bg-slate-900/70 border border-cyan-500/30 rounded-3xl p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                  <h2 className="text-sm font-black uppercase tracking-wider text-cyan-300 flex items-center gap-2">
+                    <FiLayers /> Batch Hub Bag Queue ({batchQueue.length})
+                  </h2>
+                  {batchQueue.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setBatchQueue([])}
+                      className="text-xs font-bold text-slate-400 hover:text-rose-300 cursor-pointer"
+                    >
+                      Clear All
+                    </button>
+                  )}
+                </div>
+
+                {batchQueue.length === 0 ? (
+                  <p className="text-xs text-slate-400">
+                    Scan multiple parcel QR codes or enter Order IDs / Seals to dispatch your whole delivery bag Out for Delivery at once.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {batchQueue.map((code) => (
+                      <span
+                        key={code}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950 border border-cyan-500/30 font-mono text-xs font-bold text-white"
+                      >
+                        {code}
+                        <button
+                          type="button"
+                          aria-label={`Remove ${code}`}
+                          onClick={() =>
+                            setBatchQueue((prev) => prev.filter((c) => c !== code))
+                          }
+                          className="text-slate-400 hover:text-rose-400 cursor-pointer"
+                        >
+                          <FiX size={13} />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  disabled={batchDispatching || batchQueue.length === 0}
+                  onClick={handleDispatchBatch}
+                  className="w-full min-h-[44px] py-3 rounded-2xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-slate-950 font-black text-xs uppercase tracking-wider cursor-pointer transition"
+                >
+                  {batchDispatching
+                    ? "Dispatching Batch..."
+                    : `Dispatch ${batchQueue.length} Parcel(s) Out for Delivery`}
+                </button>
+
+                {batchSummary && (
+                  <div className="p-3 rounded-2xl bg-slate-950/70 border border-white/10 text-xs space-y-1">
+                    <p className="font-bold text-emerald-300">{batchSummary.message}</p>
+                    {batchSummary.notFoundCount > 0 && (
+                      <p className="text-amber-300">
+                        {batchSummary.notFoundCount} code(s) did not match your assigned orders.
+                      </p>
+                    )}
+                    {batchSummary.skipped?.length > 0 && (
+                      <p className="text-slate-400">
+                        Skipped: {batchSummary.skipped.map((s) => `${s.orderId} (${s.reason})`).join(", ")}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
             <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-5 space-y-4">
               <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
                 <h2 className="text-sm font-black uppercase tracking-wider text-white flex items-center gap-2">

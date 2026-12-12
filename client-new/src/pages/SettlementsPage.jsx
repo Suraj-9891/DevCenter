@@ -51,6 +51,12 @@ function SettlementsPage() {
     purpose: "Emergency Fuel",
     notes: "",
   });
+  const [adjustments, setAdjustments] = useState({
+    items: [],
+    bonusTotal: 0,
+    deductionTotal: 0,
+    netAdjustment: 0,
+  });
 
   const loadData = useCallback(async () => {
     try {
@@ -75,12 +81,16 @@ function SettlementsPage() {
         setRiders(Array.isArray(data?.riders) ? data.riders : []);
         if (vRes?.data) setVault(vRes.data);
       } else {
-        const [recRes, sumRes] = await Promise.all([
+        const [recRes, sumRes, adjRes] = await Promise.all([
           API.get("/delivery/records"),
           API.get("/delivery/earnings-summary"),
+          API.get("/delivery/my-adjustments").catch(() => ({
+            data: { items: [], bonusTotal: 0, deductionTotal: 0, netAdjustment: 0 },
+          })),
         ]);
         setRecords(Array.isArray(recRes.data) ? recRes.data : []);
         setEarnings(sumRes.data || null);
+        if (adjRes?.data) setAdjustments(adjRes.data);
       }
     } catch (err) {
       console.error("Failed to load settlement records:", err);
@@ -470,6 +480,73 @@ function SettlementsPage() {
                     </span>
                   </div>
                 ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Rider Incentives, Bonuses & Adjustments Breakdown */}
+        {!isAdmin && (
+          <div className="bg-slate-900/50 border border-white/10 rounded-3xl p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                  <FiDollarSign className="text-violet-400" />
+                  Bonuses, Incentives &amp; Ledger Adjustments
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Admin-posted bonuses, festival incentives, and SLA/damage deductions
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2 text-xs">
+                <span className="px-3 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold">
+                  +₹{Number(adjustments.bonusTotal || 0).toLocaleString()} Bonus
+                </span>
+                <span className="px-3 py-1 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 font-bold">
+                  -₹{Number(adjustments.deductionTotal || 0).toLocaleString()} Deductions
+                </span>
+                <span className="px-3 py-1 rounded-xl bg-violet-500/20 border border-violet-500/30 text-violet-200 font-black">
+                  Net: ₹{Number(adjustments.netAdjustment || 0).toLocaleString()}
+                </span>
+              </div>
+            </div>
+
+            {adjustments.items?.length === 0 ? (
+              <p className="text-xs text-slate-500">
+                No bonus or adjustment entries posted on your ledger yet.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-64 overflow-y-auto">
+                {adjustments.items.map((adj) => {
+                  const isDeduction =
+                    adj.type === "SLA Penalty" || adj.type === "Damage Recovery";
+                  return (
+                    <div
+                      key={adj._id}
+                      className="p-3.5 rounded-2xl bg-slate-950/70 border border-white/10 flex items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-bold text-white">
+                          {adj.type}{" "}
+                          <span className="font-mono text-[10px] text-slate-400">
+                            • {adj.adjustmentCode}
+                          </span>
+                        </p>
+                        <p className="text-[11px] text-slate-400 truncate">
+                          {adj.reason}
+                          {adj.linkedOrderId ? ` (${adj.linkedOrderId})` : ""}
+                        </p>
+                      </div>
+                      <span
+                        className={`font-black shrink-0 ${
+                          isDeduction ? "text-rose-400" : "text-emerald-400"
+                        }`}
+                      >
+                        {isDeduction ? "-" : "+"}₹{Number(adj.amount || 0).toLocaleString()}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>

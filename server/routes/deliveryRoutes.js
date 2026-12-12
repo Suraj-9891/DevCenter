@@ -31,6 +31,9 @@ const {
   getMyRentals,
   pickupMyRental,
   getRiderBriefing,
+  pickupScanBatch,
+  getMyAdjustments,
+  reportDeliveryDelay,
 } = require("../controllers/deliveryController");
 
 const { protect, admin } = require("../middlewares/authMiddleware");
@@ -57,6 +60,9 @@ router.put("/float-requests/:id/resolve", protect, admin, resolveFloatRequest);
 // Batch 14 Rider Execution & Field Insights
 router.post("/contact-attempt", protect, logContactAttempt);
 router.post("/pickup-scan", protect, pickupScanOrder);
+router.post("/pickup-scan-batch", protect, pickupScanBatch);
+router.post("/report-delay", protect, reportDeliveryDelay);
+router.get("/my-adjustments", protect, getMyAdjustments);
 router.get("/my-performance", protect, getMyPerformance);
 router.get("/my-credentials", protect, getMyCredentials);
 router.get("/my-rentals", protect, getMyRentals);
