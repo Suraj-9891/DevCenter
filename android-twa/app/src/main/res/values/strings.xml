@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_tasks_short">My Tasks</string>
+    <string name="shortcut_tasks_long">Open Delivery Tasks</string>
+    <string name="shortcut_scanner_short">Scanner</string>
+    <string name="shortcut_scanner_long">Scan Barcode or QR</string>
+    <string name="shortcut_track_short">Track</string>
+    <string name="shortcut_track_long">Track Live Order</string>
+    <string name="shortcut_admin_short">Admin</string>
+    <string name="shortcut_admin_long">Open Admin Panel</string>
+</resources>

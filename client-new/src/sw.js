@@ -15,10 +15,11 @@ import { ExpirationPlugin } from "workbox-expiration";
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
 
-// Never cache API calls, authenticated requests, or Razorpay checkout scripts/endpoints
+// Never cache API calls, Digital Asset Links, authenticated requests, or Razorpay checkout scripts/endpoints
 registerRoute(
   ({ url, request }) =>
     url.pathname.startsWith("/api") ||
+    url.pathname.startsWith("/.well-known") ||
     request.headers.has("authorization") ||
     url.hostname.includes("razorpay.com"),
   new NetworkOnly()

@@ -32,3 +32,14 @@ pnpm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Android TWA secrets, caches & build artifacts
+android-twa/keystore/
+android-twa/keystore.properties
+android-twa/local.properties
+android-twa/.gradle/
+android-twa/app/build/
+android-twa/build/
+android-twa/output/*.aab
+android-twa/output/*.apk
+android-twa/.gradle-dist/

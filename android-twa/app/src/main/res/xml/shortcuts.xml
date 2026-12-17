@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="my_tasks"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_tasks_short"
+        android:shortcutLongLabel="@string/shortcut_tasks_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.hubcenter.deliveryhub"
+            android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:data="https://devcenter-hub.vercel.app/delivery/orders" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="product_scanner"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_scanner_short"
+        android:shortcutLongLabel="@string/shortcut_scanner_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.hubcenter.deliveryhub"
+            android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:data="https://devcenter-hub.vercel.app/delivery/scanner" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="track_order"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_track_short"
+        android:shortcutLongLabel="@string/shortcut_track_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.hubcenter.deliveryhub"
+            android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:data="https://devcenter-hub.vercel.app/track" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="admin_hub"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_admin_short"
+        android:shortcutLongLabel="@string/shortcut_admin_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.hubcenter.deliveryhub"
+            android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:data="https://devcenter-hub.vercel.app/admin" />
+    </shortcut>
+</shortcuts>

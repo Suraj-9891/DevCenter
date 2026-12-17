@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.hubcenter.deliveryhub",
+      "sha256_cert_fingerprints": [
+        "65:63:E2:6B:7C:4D:16:F7:F2:BC:AB:25:B7:4A:31:93:1C:F6:EC:90:4D:2D:36:A0:45:26:5F:0E:1C:A2:93:99"
+      ]
+    }
+  }
+]

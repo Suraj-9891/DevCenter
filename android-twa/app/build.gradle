@@ -1,0 +1,74 @@
+plugins {
+    id 'com.android.application'
+}
+
+def keystoreProps = new Properties()
+def keystorePropsFile = rootProject.file("keystore.properties")
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
+def twaHost = (project.findProperty("TWA_HOST_NAME") ?: "devcenter-hub.vercel.app").toString().replaceFirst("^https?://", "").replaceAll("/+\$", "")
+def twaAppName = (project.findProperty("TWA_APP_NAME") ?: "HubCenter").toString()
+def twaAppId = (project.findProperty("TWA_APPLICATION_ID") ?: "com.hubcenter.deliveryhub").toString()
+def appVerCode = Integer.parseInt((project.findProperty("APP_VERSION_CODE") ?: "1").toString())
+def appVerName = (project.findProperty("APP_VERSION_NAME") ?: "1.0.0").toString()
+
+android {
+    namespace twaAppId
+    compileSdk 35
+
+    defaultConfig {
+        applicationId twaAppId
+        minSdk 23
+        targetSdk 35
+        versionCode appVerCode
+        versionName appVerName
+
+        manifestPlaceholders = [
+            hostName: twaHost
+        ]
+
+        resValue "string", "appName", twaAppName
+        resValue "string", "launchUrl", "https://${twaHost}/"
+        resValue "string", "hostName", twaHost
+        resValue "string", "providerAuthority", "${twaAppId}.fileprovider"
+        resValue "string", "assetStatements", "[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"android_app\", \"package_name\": \"${twaAppId}\", \"site\": \"https://${twaHost}\"}}]"
+    }
+
+    signingConfigs {
+        release {
+            if (keystorePropsFile.exists()) {
+                storeFile rootProject.file((keystoreProps.getProperty("storeFile") ?: "keystore/hubcenter-upload.jks").trim())
+                storePassword((keystoreProps.getProperty("storePassword") ?: "").trim())
+                keyAlias((keystoreProps.getProperty("keyAlias") ?: "hubcenter").trim())
+                keyPassword((keystoreProps.getProperty("keyPassword") ?: "").trim())
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (keystorePropsFile.exists()) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+    constraints {
+        implementation('androidx.browser:browser:1.8.0') {
+            because 'Use stable AndroidX Browser 1.8.0 compatible with compileSdk 35 and AGP 8.7.3'
+        }
+    }
+}

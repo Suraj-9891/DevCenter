@@ -17,6 +17,36 @@ const PWA_MANIFEST = {
   theme_color: '#020617',
   orientation: 'any',
   categories: ['business', 'productivity', 'utilities'],
+  shortcuts: [
+    {
+      name: 'My Delivery Tasks',
+      short_name: 'My Tasks',
+      description: 'Open active assigned deliveries & COD handover',
+      url: '/delivery/orders',
+      icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+    },
+    {
+      name: 'Product & Parcel Scanner',
+      short_name: 'Scanner',
+      description: 'Open live camera barcode & QR scanner',
+      url: '/delivery/scanner',
+      icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+    },
+    {
+      name: 'Track Order',
+      short_name: 'Track',
+      description: 'Live order & cold-chain delivery tracking',
+      url: '/track',
+      icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+    },
+    {
+      name: 'Admin Operations',
+      short_name: 'Admin',
+      description: 'Open HubCenter dispatch & treasury command',
+      url: '/admin',
+      icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+    },
+  ],
   icons: [
     {
       src: '/pwa-192x192.png',
